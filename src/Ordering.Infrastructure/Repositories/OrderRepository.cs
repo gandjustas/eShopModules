@@ -3,13 +3,15 @@
 public class OrderRepository
     : IOrderRepository
 {
-    private readonly OrderingContext _context;
+    private readonly DbContext _context;
+    private readonly OrderingUnitOfWork _unitOfWork;
 
-    public IUnitOfWork UnitOfWork => _context;
+    public IUnitOfWork UnitOfWork => _unitOfWork;
 
-    public OrderRepository(OrderingContext context)
+    public OrderRepository(DbContext context, OrderingUnitOfWork unitOfWork)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
 
     public Order Add(Order order)

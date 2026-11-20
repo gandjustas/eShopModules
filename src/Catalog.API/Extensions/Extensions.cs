@@ -1,31 +1,16 @@
-﻿using eShop.Catalog.API.Services;
+﻿using Microsoft.Extensions.DependencyInjection.Extensions;
+using eShop.Catalog.API.Services;
 
 internal static class Extensions
 {
     public static void AddApplicationServices(this IHostApplicationBuilder builder)
     {
-        // Avoid loading full database config and migrations if startup
-        // is being invoked from build-time OpenAPI generation
-        if (builder.Environment.IsBuild())
-        {
-            builder.Services.AddDbContext<CatalogContext>();
-            return;
-        }
-
-        builder.AddNpgsqlDbContext<CatalogContext>("catalogdb", configureDbContextOptions: dbContextOptionsBuilder =>
-        {
-            dbContextOptionsBuilder.UseNpgsql(builder =>
-            {
-                builder.UseVector();
-            });
-        });
-
-        // REVIEW: This is done for development ease but shouldn't be here in production
-        builder.Services.AddMigration<CatalogContext, CatalogContextSeed>();
+        // The DbContext is the host's: it composes the model from the entity configurations of the modules
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IModuleSeeder, CatalogSeed>());
 
         // Add the integration services that consume the DbContext
-        // С ключом: в общем хосте журнал событий есть и у заказов, и у каждого сервиса со своей БД
-        builder.Services.AddKeyedTransient<IIntegrationEventLogService, IntegrationEventLogService<CatalogContext>>("catalog");
+        // С ключом: журнал событий общий, но сервисы модулей получают его под своим именем
+        builder.Services.AddKeyedTransient<IIntegrationEventLogService, IntegrationEventLogService<DbContext>>("catalog");
 
         builder.Services.AddTransient<ICatalogIntegrationEventService, CatalogIntegrationEventService>();
 

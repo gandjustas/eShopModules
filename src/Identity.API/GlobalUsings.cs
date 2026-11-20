@@ -31,7 +31,6 @@ global using Microsoft.EntityFrameworkCore.Metadata;
 global using Microsoft.EntityFrameworkCore.Migrations;
 global using eShop.Identity.API;
 global using eShop.Identity.API.Configuration;
-global using eShop.Identity.API.Data;
 global using eShop.Identity.API.Models;
 global using eShop.Identity.API.Services;
 global using Microsoft.Extensions.Configuration;

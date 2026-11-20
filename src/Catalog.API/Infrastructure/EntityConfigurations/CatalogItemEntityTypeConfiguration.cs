@@ -5,7 +5,7 @@ class CatalogItemEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<CatalogItem> builder)
     {
-        builder.ToTable("Catalog");
+        builder.ToTable("Catalog", "catalog");
 
         builder.Property(ci => ci.Name)
             .HasMaxLength(50);

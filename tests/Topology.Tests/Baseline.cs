@@ -32,10 +32,13 @@ public static class Baseline
                     "factory x1",
                 ],
                 [
+                    "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Singleton eShop.Basket.API.Repositories.IBasketRepository -> eShop.Basket.API.Repositories.RedisBasketRepository",
                     "Transient [eShop.Basket.API.IntegrationEvents.EventHandling.Events.OrderStartedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Basket.API.IntegrationEvents.EventHandling.OrderStartedIntegrationEventHandler",
                 ],
-                []),
+                [
+                    "eventlog.IntegrationEventLog",
+                ]),
             ["Catalog.API"] = new(
                 [
                     "DELETE /api/catalog/items/{id:int}",
@@ -64,18 +67,18 @@ public static class Baseline
                     "factory x2",
                 ],
                 [
-                    "Scoped Microsoft.AspNetCore.Hosting.IDbSeeder`1[eShop.Catalog.API.Infrastructure.CatalogContext] -> eShop.Catalog.API.Infrastructure.CatalogContextSeed",
-                    "Scoped eShop.Catalog.API.Infrastructure.CatalogContext -> factory/instance",
                     "Scoped eShop.Catalog.API.Services.ICatalogAI -> eShop.Catalog.API.Services.CatalogAI",
+                    "Scoped eShop.ServiceDefaults.IModuleSeeder -> eShop.Catalog.API.Infrastructure.CatalogSeed",
+                    "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Transient [eShop.Catalog.API.IntegrationEvents.Events.OrderStatusChangedToAwaitingValidationIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Catalog.API.IntegrationEvents.EventHandling.OrderStatusChangedToAwaitingValidationIntegrationEventHandler",
                     "Transient [eShop.Catalog.API.IntegrationEvents.Events.OrderStatusChangedToPaidIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Catalog.API.IntegrationEvents.EventHandling.OrderStatusChangedToPaidIntegrationEventHandler",
                     "Transient eShop.Catalog.API.IntegrationEvents.ICatalogIntegrationEventService -> eShop.Catalog.API.IntegrationEvents.CatalogIntegrationEventService",
                 ],
                 [
-                    "Catalog",
-                    "CatalogBrand",
-                    "CatalogType",
-                    "IntegrationEventLog",
+                    "catalog.Catalog",
+                    "catalog.CatalogBrand",
+                    "catalog.CatalogType",
+                    "eventlog.IntegrationEventLog",
                 ]),
             ["Identity.API"] = new(
                 [
@@ -104,20 +107,21 @@ public static class Baseline
                     "factory x1",
                 ],
                 [
-                    "Scoped Microsoft.AspNetCore.Hosting.IDbSeeder`1[eShop.Identity.API.Data.ApplicationDbContext] -> eShop.Identity.API.UsersSeed",
-                    "Scoped eShop.Identity.API.Data.ApplicationDbContext -> factory/instance",
+                    "Scoped eShop.ServiceDefaults.IModuleSeeder -> eShop.Identity.API.UsersSeed",
+                    "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Transient Duende.IdentityServer.Services.IProfileService -> eShop.Identity.API.Services.ProfileService",
-                    "Transient eShop.Identity.API.Services.ILoginService`1[eShop.Identity.API.Models.ApplicationUser] -> eShop.Identity.API.Services.EFLoginService",
+                    "Transient eShop.Identity.API.Services.ILoginService`1[eShop.ServiceDefaults.ApplicationUser] -> eShop.Identity.API.Services.EFLoginService",
                     "Transient eShop.Identity.API.Services.IRedirectService -> eShop.Identity.API.Services.RedirectService",
                 ],
                 [
-                    "AspNetRoleClaims",
-                    "AspNetRoles",
-                    "AspNetUserClaims",
-                    "AspNetUserLogins",
-                    "AspNetUserRoles",
-                    "AspNetUserTokens",
-                    "AspNetUsers",
+                    "eventlog.IntegrationEventLog",
+                    "identity.AspNetRoleClaims",
+                    "identity.AspNetRoles",
+                    "identity.AspNetUserClaims",
+                    "identity.AspNetUserLogins",
+                    "identity.AspNetUserRoles",
+                    "identity.AspNetUserTokens",
+                    "identity.AspNetUsers",
                 ]),
             ["OrderProcessor"] = new(
                 [],
@@ -127,10 +131,13 @@ public static class Baseline
                     "factory x1",
                 ],
                 [
+                    "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Singleton Microsoft.Extensions.Hosting.IHostedService -> eShop.OrderProcessor.Services.GracePeriodManagerService",
                     "Singleton eShop.OrderProcessor.Services.IGracePeriodOrdersRepository -> eShop.OrderProcessor.Services.GracePeriodOrdersRepository",
                 ],
-                []),
+                [
+                    "eventlog.IntegrationEventLog",
+                ]),
             ["Ordering.API"] = new(
                 [
                     "GET /api/orders/",
@@ -157,12 +164,13 @@ public static class Baseline
                     "Scoped FluentValidation.IValidator`1[eShop.Ordering.API.Application.Commands.CreateOrderCommand] -> eShop.Ordering.API.Application.Validations.CreateOrderCommandValidator",
                     "Scoped FluentValidation.IValidator`1[eShop.Ordering.API.Application.Commands.IdentifiedCommand`2[eShop.Ordering.API.Application.Commands.CreateOrderCommand,System.Boolean]] -> eShop.Ordering.API.Application.Validations.IdentifiedCommandValidator",
                     "Scoped FluentValidation.IValidator`1[eShop.Ordering.API.Application.Commands.ShipOrderCommand] -> eShop.Ordering.API.Application.Validations.ShipOrderCommandValidator",
-                    "Scoped Microsoft.AspNetCore.Hosting.IDbSeeder`1[eShop.Ordering.Infrastructure.OrderingContext] -> eShop.Ordering.API.Infrastructure.OrderingContextSeed",
                     "Scoped eShop.Ordering.API.Application.Queries.IOrderQueries -> eShop.Ordering.API.Application.Queries.OrderQueries",
                     "Scoped eShop.Ordering.API.Application.Validations.CancelOrderCommandValidator -> eShop.Ordering.API.Application.Validations.CancelOrderCommandValidator",
                     "Scoped eShop.Ordering.API.Application.Validations.CreateOrderCommandValidator -> eShop.Ordering.API.Application.Validations.CreateOrderCommandValidator",
                     "Scoped eShop.Ordering.API.Application.Validations.IdentifiedCommandValidator -> eShop.Ordering.API.Application.Validations.IdentifiedCommandValidator",
                     "Scoped eShop.Ordering.API.Application.Validations.ShipOrderCommandValidator -> eShop.Ordering.API.Application.Validations.ShipOrderCommandValidator",
+                    "Scoped eShop.ServiceDefaults.IModuleSeeder -> eShop.Ordering.API.Infrastructure.OrderingSeed",
+                    "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Transient MediatR.INotificationHandler`1[eShop.Ordering.Domain.Events.BuyerAndPaymentMethodVerifiedDomainEvent] -> eShop.Ordering.API.Application.DomainEventHandlers.UpdateOrderWhenBuyerAndPaymentMethodVerifiedDomainEventHandler",
                     "Transient MediatR.INotificationHandler`1[eShop.Ordering.Domain.Events.OrderCancelledDomainEvent] -> eShop.Ordering.API.Application.DomainEventHandlers.OrderCancelledDomainEventHandler",
                     "Transient MediatR.INotificationHandler`1[eShop.Ordering.Domain.Events.OrderShippedDomainEvent] -> eShop.Ordering.API.Application.DomainEventHandlers.OrderShippedDomainEventHandler",
@@ -197,7 +205,7 @@ public static class Baseline
                     "Transient eShop.Ordering.API.Infrastructure.Services.IIdentityService -> eShop.Ordering.API.Infrastructure.Services.IdentityService",
                 ],
                 [
-                    "ordering.IntegrationEventLog",
+                    "eventlog.IntegrationEventLog",
                     "ordering.buyers",
                     "ordering.cardtypes",
                     "ordering.orderItems",
@@ -214,9 +222,12 @@ public static class Baseline
                     "factory x1",
                 ],
                 [
+                    "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Transient [eShop.PaymentProcessor.IntegrationEvents.Events.OrderStatusChangedToStockConfirmedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.PaymentProcessor.IntegrationEvents.EventHandling.OrderStatusChangedToStockConfirmedIntegrationEventHandler",
                 ],
-                []),
+                [
+                    "eventlog.IntegrationEventLog",
+                ]),
             ["WebApp"] = new(
                 [
                     "* /_blazor",
@@ -257,9 +268,10 @@ public static class Baseline
                     "OrderStatusChangedToSubmittedIntegrationEvent",
                 ],
                 [
-                    "factory x1",
+                    "factory x2",
                 ],
                 [
+                    "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Scoped eShop.WebApp.Services.BasketService -> eShop.WebApp.Services.BasketService",
                     "Scoped eShop.WebApp.Services.BasketState -> eShop.WebApp.Services.BasketState",
                     "Scoped eShop.WebApp.Services.LogOutService -> eShop.WebApp.Services.LogOutService",
@@ -273,7 +285,16 @@ public static class Baseline
                     "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToStockConfirmedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToStockConfirmedIntegrationEventHandler",
                     "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToSubmittedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToSubmittedIntegrationEventHandler",
                 ],
-                []),
+                [
+                    "eventlog.IntegrationEventLog",
+                    "identity.AspNetRoleClaims",
+                    "identity.AspNetRoles",
+                    "identity.AspNetUserClaims",
+                    "identity.AspNetUserLogins",
+                    "identity.AspNetUserRoles",
+                    "identity.AspNetUserTokens",
+                    "identity.AspNetUsers",
+                ]),
             ["WebhookClient"] = new(
                 [
                     "* /_blazor",
@@ -322,7 +343,7 @@ public static class Baseline
                     "factory x2",
                 ],
                 [
-                    "Scoped Webhooks.API.Infrastructure.WebhooksContext -> factory/instance",
+                    "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Transient Webhooks.API.Services.IGrantUrlTesterService -> Webhooks.API.Services.GrantUrlTesterService",
                     "Transient Webhooks.API.Services.IWebhooksRetriever -> Webhooks.API.Services.WebhooksRetriever",
                     "Transient Webhooks.API.Services.IWebhooksSender -> Webhooks.API.Services.WebhooksSender",
@@ -331,7 +352,8 @@ public static class Baseline
                     "Transient [Webhooks.API.IntegrationEvents.ProductPriceChangedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> Webhooks.API.IntegrationEvents.ProductPriceChangedIntegrationEventHandler",
                 ],
                 [
-                    "Subscriptions",
+                    "eventlog.IntegrationEventLog",
+                    "webhooks.Subscriptions",
                 ]),
         };
 }

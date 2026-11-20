@@ -46,10 +46,7 @@ public sealed class TopologyFactory<TProgram>(string[] modules)
                 // PaymentProcessor и WebApp называют шину с заглавной буквы, остальные со строчной
                 ("eventbus", RabbitMq),
                 ("EventBus", RabbitMq),
-                ("catalogdb", Postgres),
-                ("identitydb", Postgres),
-                ("orderingdb", Postgres),
-                ("webhooksdb", Postgres))
+                ("shopdb", Postgres))
             // Витрина и клиент вебхуков не стартуют без адреса Identity и собственного адреса
             .UseSetting("IdentityUrl", "http://localhost")
             .UseSetting("CallBackUrl", "http://localhost")

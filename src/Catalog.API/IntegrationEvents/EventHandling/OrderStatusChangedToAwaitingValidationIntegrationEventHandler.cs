@@ -1,7 +1,7 @@
 ﻿namespace eShop.Catalog.API.IntegrationEvents.EventHandling;
 
 internal class OrderStatusChangedToAwaitingValidationIntegrationEventHandler(
-    CatalogContext catalogContext,
+    DbContext catalogContext,
     ICatalogIntegrationEventService catalogIntegrationEventService,
     ILogger<OrderStatusChangedToAwaitingValidationIntegrationEventHandler> logger) :
     IIntegrationEventHandler<OrderStatusChangedToAwaitingValidationIntegrationEvent>

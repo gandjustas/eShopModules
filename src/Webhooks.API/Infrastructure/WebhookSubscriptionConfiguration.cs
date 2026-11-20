@@ -6,7 +6,8 @@ internal sealed class WebhookSubscriptionConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<WebhookSubscription> eb)
     {
-        eb.ToTable("Subscriptions");
+        eb.ToTable("Subscriptions", "webhooks");
+
         eb.HasIndex(s => s.UserId);
         eb.HasIndex(s => s.Type);
     }

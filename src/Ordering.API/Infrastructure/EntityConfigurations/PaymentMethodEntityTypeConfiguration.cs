@@ -1,16 +1,21 @@
-﻿namespace eShop.Ordering.Infrastructure.EntityConfigurations;
+﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using eShop.Ordering.Domain.AggregatesModel.BuyerAggregate;
+using eShop.Ordering.Domain.AggregatesModel.OrderAggregate;
+using eShop.Ordering.Infrastructure.Idempotency;
+
+namespace eShop.Ordering.API.Infrastructure.EntityConfigurations;
 
 class PaymentMethodEntityTypeConfiguration
     : IEntityTypeConfiguration<PaymentMethod>
 {
     public void Configure(EntityTypeBuilder<PaymentMethod> paymentConfiguration)
     {
-        paymentConfiguration.ToTable("paymentmethods");
+        paymentConfiguration.ToTable("paymentmethods", Schema.Ordering);
 
         paymentConfiguration.Ignore(b => b.DomainEvents);
 
         paymentConfiguration.Property(b => b.Id)
-            .UseHiLo("paymentseq");
+            .UseHiLo("paymentseq", Schema.Ordering);
 
         paymentConfiguration.Property<int>("BuyerId");
 

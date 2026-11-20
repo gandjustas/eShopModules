@@ -2,7 +2,7 @@
 
 internal sealed class CatalogIntegrationEventService(ILogger<CatalogIntegrationEventService> logger,
     IEventBus eventBus,
-    CatalogContext catalogContext,
+    DbContext catalogContext,
     [FromKeyedServices("catalog")] IIntegrationEventLogService integrationEventLogService)
     : ICatalogIntegrationEventService, IDisposable
 {

@@ -1,15 +1,21 @@
-﻿namespace eShop.Ordering.Infrastructure.EntityConfigurations;
+﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using eShop.Ordering.Domain.AggregatesModel.BuyerAggregate;
+using eShop.Ordering.Domain.AggregatesModel.OrderAggregate;
+using eShop.Ordering.Infrastructure.Idempotency;
+using Order = eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order;
+
+namespace eShop.Ordering.API.Infrastructure.EntityConfigurations;
 
 class OrderEntityTypeConfiguration : IEntityTypeConfiguration<Order>
 {
     public void Configure(EntityTypeBuilder<Order> orderConfiguration)
     {
-        orderConfiguration.ToTable("orders");
+        orderConfiguration.ToTable("orders", Schema.Ordering);
 
         orderConfiguration.Ignore(b => b.DomainEvents);
 
         orderConfiguration.Property(o => o.Id)
-            .UseHiLo("orderseq");
+            .UseHiLo("orderseq", Schema.Ordering);
 
         //Address value object persisted as owned entity type supported since EF Core 2.0
         orderConfiguration

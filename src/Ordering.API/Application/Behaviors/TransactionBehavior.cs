@@ -5,14 +5,14 @@ using Microsoft.Extensions.Logging;
 internal class TransactionBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse> where TRequest : IRequest<TResponse>
 {
     private readonly ILogger<TransactionBehavior<TRequest, TResponse>> _logger;
-    private readonly OrderingContext _dbContext;
+    private readonly OrderingUnitOfWork _unitOfWork;
     private readonly IOrderingIntegrationEventService _orderingIntegrationEventService;
 
-    public TransactionBehavior(OrderingContext dbContext,
+    public TransactionBehavior(OrderingUnitOfWork unitOfWork,
         IOrderingIntegrationEventService orderingIntegrationEventService,
         ILogger<TransactionBehavior<TRequest, TResponse>> logger)
     {
-        _dbContext = dbContext ?? throw new ArgumentException(nameof(OrderingContext));
+        _unitOfWork = unitOfWork ?? throw new ArgumentException(nameof(OrderingUnitOfWork));
         _orderingIntegrationEventService = orderingIntegrationEventService ?? throw new ArgumentException(nameof(orderingIntegrationEventService));
         _logger = logger ?? throw new ArgumentException(nameof(ILogger));
     }
@@ -24,18 +24,18 @@ internal class TransactionBehavior<TRequest, TResponse> : IPipelineBehavior<TReq
 
         try
         {
-            if (_dbContext.HasActiveTransaction)
+            if (_unitOfWork.HasActiveTransaction)
             {
                 return await next();
             }
 
-            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            var strategy = _unitOfWork.Context.Database.CreateExecutionStrategy();
 
             await strategy.ExecuteAsync(async () =>
             {
                 Guid transactionId;
 
-                await using var transaction = await _dbContext.BeginTransactionAsync();
+                await using var transaction = await _unitOfWork.BeginTransactionAsync();
                 using (_logger.BeginScope(new List<KeyValuePair<string, object>> { new("TransactionContext", transaction.TransactionId) }))
                 {
                     _logger.LogInformation("Begin transaction {TransactionId} for {CommandName} ({@Command})", transaction.TransactionId, typeName, request);
@@ -44,7 +44,7 @@ internal class TransactionBehavior<TRequest, TResponse> : IPipelineBehavior<TReq
 
                     _logger.LogInformation("Commit transaction {TransactionId} for {CommandName}", transaction.TransactionId, typeName);
 
-                    await _dbContext.CommitTransactionAsync(transaction);
+                    await _unitOfWork.CommitTransactionAsync(transaction);
 
                     transactionId = transaction.TransactionId;
                 }

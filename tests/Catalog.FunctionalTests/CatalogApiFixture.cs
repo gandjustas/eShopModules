@@ -23,7 +23,7 @@ public sealed class CatalogApiFixture : ModularWebApplicationFactory<webapp::Pro
     {
         var options = new DistributedApplicationOptions { AssemblyName = typeof(CatalogApiFixture).Assembly.FullName, DisableDashboard = true };
         var appBuilder = DistributedApplication.CreateBuilder(options);
-        Postgres = appBuilder.AddPostgres("CatalogDB")
+        Postgres = appBuilder.AddPostgres("shopdb")
             .WithImage("ankane/pgvector")
             .WithImageTag("latest");
         _app = appBuilder.Build();

@@ -14,10 +14,8 @@ var postgres = builder.AddPostgres("postgres")
     .WithImageTag("latest")
     .WithLifetime(ContainerLifetime.Persistent);
 
-var catalogDb = postgres.AddDatabase("catalogdb");
-var identityDb = postgres.AddDatabase("identitydb");
-var orderDb = postgres.AddDatabase("orderingdb");
-var webhooksDb = postgres.AddDatabase("webhooksdb");
+// Одна база на весь хост: модули разделены схемами (catalog, ordering, identity, webhooks, eventlog)
+var shopDb = postgres.AddDatabase("shopdb");
 
 var launchProfileName = ShouldUseHttpForEndpoints() ? "http" : "https";
 
@@ -34,10 +32,7 @@ var webApp = builder.AddDotnetProject("webapp", "../WebApp", o => o.LaunchProfil
     .WithUrls(c => c.Urls.ForEach(u => u.DisplayText = $"Online Store ({u.Endpoint?.EndpointName})"))
     .WithReference(redis)
     .WithReference(rabbitMq).WaitFor(rabbitMq)
-    .WithReference(catalogDb)
-    .WithReference(identityDb)
-    .WithReference(orderDb).WaitFor(orderDb)
-    .WithReference(webhooksDb)
+    .WithReference(shopDb).WaitFor(shopDb)
     .WithHttpHealthCheck("/health")
     // Порты для мобильных клиентов (ClientApp, HybridApp): не зависят от профилей launchSettings.
     // Выданные на них токены проверяются тем же Identity, поэтому адрес издателя добавляется в допустимые

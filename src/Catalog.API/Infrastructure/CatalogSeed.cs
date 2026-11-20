@@ -4,13 +4,14 @@ using Pgvector;
 
 namespace eShop.Catalog.API.Infrastructure;
 
-internal partial class CatalogContextSeed(
+internal partial class CatalogSeed(
     IWebHostEnvironment env,
     IOptions<CatalogOptions> settings,
     ICatalogAI catalogAI,
-    ILogger<CatalogContextSeed> logger) : IDbSeeder<CatalogContext>
+    ILogger<CatalogSeed> logger,
+    DbContext context) : IModuleSeeder
 {
-    public async Task SeedAsync(CatalogContext context)
+    public async Task SeedAsync()
     {
         var useCustomizationData = settings.Value.UseCustomizationData;
         var contentRootPath = CatalogFiles.Root;

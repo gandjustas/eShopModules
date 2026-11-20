@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authentication.Cookies;
+﻿using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using FusionModules;
 
 [assembly: HostingStartup(typeof(Identity.API.Module))]
@@ -17,11 +18,11 @@ internal sealed class Module : ModuleBase
                 .AddApplicationPart(typeof(Module).Assembly)
                 .AllowInternalControllers();
 
-        builder.AddNpgsqlDbContext<ApplicationDbContext>("identitydb");
-        builder.Services.AddMigration<ApplicationDbContext, UsersSeed>();
+        // The DbContext is the host's: it composes the model from the entity configurations of the modules
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IModuleSeeder, UsersSeed>());
 
         builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
-                .AddEntityFrameworkStores<ApplicationDbContext>()
+                .AddEntityFrameworkStores<DbContext>()
                 .AddDefaultTokenProviders();
 
 

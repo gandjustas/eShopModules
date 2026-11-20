@@ -1,6 +1,6 @@
 ﻿namespace Webhooks.API.Services;
 
-internal class WebhooksRetriever(WebhooksContext db) : IWebhooksRetriever
+internal class WebhooksRetriever(DbContext db) : IWebhooksRetriever
 {
     public async Task<IEnumerable<WebhookSubscription>> GetSubscriptionsOfType(WebhookType type)
     {

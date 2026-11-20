@@ -27,7 +27,10 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<webapp::Pr
     {
         var options = new DistributedApplicationOptions { AssemblyName = typeof(OrderingApiFixture).Assembly.FullName, DisableDashboard = true };
         var appBuilder = DistributedApplication.CreateBuilder(options);
-        Postgres = appBuilder.AddPostgres("OrderingDB");
+        // The migrations of the shared database create the vector extension of the catalog
+        Postgres = appBuilder.AddPostgres("shopdb")
+            .WithImage("ankane/pgvector")
+            .WithImageTag("latest");
         _app = appBuilder.Build();
     }
 

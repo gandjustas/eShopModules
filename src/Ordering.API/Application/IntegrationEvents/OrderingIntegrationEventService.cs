@@ -1,12 +1,12 @@
 ﻿namespace eShop.Ordering.API.Application.IntegrationEvents;
 
 internal class OrderingIntegrationEventService(IEventBus eventBus,
-    OrderingContext orderingContext,
+    OrderingUnitOfWork unitOfWork,
     [FromKeyedServices("ordering")] IIntegrationEventLogService integrationEventLogService,
     ILogger<OrderingIntegrationEventService> logger) : IOrderingIntegrationEventService
 {
     private readonly IEventBus _eventBus = eventBus ?? throw new ArgumentNullException(nameof(eventBus));
-    private readonly OrderingContext _orderingContext = orderingContext ?? throw new ArgumentNullException(nameof(orderingContext));
+    private readonly OrderingUnitOfWork _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     private readonly IIntegrationEventLogService _eventLogService = integrationEventLogService ?? throw new ArgumentNullException(nameof(integrationEventLogService));
     private readonly ILogger<OrderingIntegrationEventService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
@@ -37,6 +37,6 @@ internal class OrderingIntegrationEventService(IEventBus eventBus,
     {
         _logger.LogInformation("Enqueuing integration event {IntegrationEventId} to repository ({@IntegrationEvent})", evt.Id, evt);
 
-        await _eventLogService.SaveEventAsync(evt, _orderingContext.GetCurrentTransaction());
+        await _eventLogService.SaveEventAsync(evt, _unitOfWork.GetCurrentTransaction());
     }
 }

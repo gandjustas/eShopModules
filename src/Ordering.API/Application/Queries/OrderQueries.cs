@@ -1,6 +1,6 @@
 ﻿namespace eShop.Ordering.API.Application.Queries;
 
-internal class OrderQueries(OrderingContext context)
+internal class OrderQueries(DbContext context)
     : IOrderQueries
 {
     public async Task<Order> GetOrderAsync(int id)
