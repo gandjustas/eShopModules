@@ -1,5 +1,7 @@
 using System.Data;
+using eShop.Contracts.Basket;
 using eShop.Contracts.Catalog;
+using eShop.Contracts.Ordering;
 using eShop.Contracts.Payment;
 using Order = eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order;
 using eShop.Ordering.API.Extensions;
@@ -14,18 +16,20 @@ namespace eShop.Ordering.API.Application.Commands;
 internal class OrderCommands(
     DbContext context,
     IStockService stock,
+    IBasketService baskets,
+    IEnumerable<IOrderStatusListener> listeners,
     IPaymentService payments,
     IRequestManager requests,
     IOrderingIntegrationEventService integrationEvents,
     IServiceProvider services,
     ILogger<OrderCommands> logger) : IOrderCommands
 {
+    // What is done once the transaction is committed: the others are told, and a failure there does not undo the order
+    private readonly List<Func<Task>> _afterCommit = [];
+
     public Task<bool> CreateOrderAsync(CreateOrderCommand command, Guid requestId)
         => RunOnceAsync(command, requestId, async () =>
         {
-            // The basket is emptied by the event that is sent after the commit
-            await integrationEvents.AddAndSaveEventAsync(new OrderStartedIntegrationEvent(command.UserId));
-
             // The children of the order are added through the aggregate root, so its invariants hold
             var address = new Address(command.Street, command.City, command.State, command.Country, command.ZipCode);
             var order = new Order(address);
@@ -64,7 +68,9 @@ internal class OrderCommands(
             order.SetPaymentMethodVerified(buyer.Id, payment.Id);
             await context.SaveChangesAsync();
 
-            await integrationEvents.AddAndSaveEventAsync(new OrderStatusChangedToSubmittedIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid));
+            // The basket is in Redis, it is emptied once the order is certain
+            AfterCommit(() => baskets.DeleteBasketAsync(command.UserId));
+            Notify(buyer.IdentityGuid);
             OrderingApiTrace.LogOrderBuyerAndPaymentValidatedOrUpdated(logger, buyer.Id, order.Id);
             return true;
         });
@@ -141,7 +147,7 @@ internal class OrderCommands(
     {
         order.SetCancelledStatus();
         await stock.ReturnAsync(StockOf(order));
-        await TellAsync(order, (order, buyer) => new OrderStatusChangedToCancelledIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid));
+        await TellAsync(order);
         await context.SaveChangesAsync();
         return true;
     }
@@ -149,12 +155,50 @@ internal class OrderCommands(
     private Task<Order> FindOrderAsync(int orderNumber)
         => context.Orders.Include(o => o.OrderItems).SingleOrDefaultAsync(o => o.Id == orderNumber);
 
-    /// <summary>Tells the others that the status of the order changed, with the event the status asks for.</summary>
-    private async Task TellAsync(Order order, Func<Order, Buyer, IntegrationEvent> toEvent)
+    /// <summary>
+    /// Tells the others that the status of the order changed: the event the status asks for goes into the transaction,
+    /// the buyer is told after the commit.
+    /// </summary>
+    private async Task TellAsync(Order order, Func<Order, Buyer, IntegrationEvent> toEvent = null)
     {
         OrderingApiTrace.LogOrderStatusUpdated(logger, order.Id, order.OrderStatus);
         var buyer = await context.Buyers.SingleAsync(b => b.Id == order.BuyerId.Value);
-        await integrationEvents.AddAndSaveEventAsync(toEvent(order, buyer));
+
+        if (toEvent != null)
+        {
+            await integrationEvents.AddAndSaveEventAsync(toEvent(order, buyer));
+        }
+
+        Notify(buyer.IdentityGuid);
+    }
+
+    private void AfterCommit(Func<Task> action) => _afterCommit.Add(action);
+
+    private void Notify(string buyerIdentity)
+        => AfterCommit(async () =>
+        {
+            foreach (var listener in listeners)
+            {
+                await listener.OrderStatusChangedAsync(buyerIdentity);
+            }
+        });
+
+    private async Task RunAfterCommitAsync()
+    {
+        var actions = _afterCommit.ToList();
+        _afterCommit.Clear();
+
+        foreach (var action in actions)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "What is done after the commit of the order failed, the order stays as it is");
+            }
+        }
     }
 
     // In the order of the products, so two orders with the same products wait for each other and do not deadlock
@@ -215,6 +259,9 @@ internal class OrderCommands(
 
         await strategy.ExecuteAsync(async () =>
         {
+            // The work can run again when the strategy retries it
+            _afterCommit.Clear();
+
             // A transaction that is disposed without the commit is rolled back
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
             result = await work();
@@ -224,6 +271,7 @@ internal class OrderCommands(
             await integrationEvents.PublishEventsThroughEventBusAsync(transaction.TransactionId);
         });
 
+        await RunAfterCommitAsync();
         return result;
     }
 }

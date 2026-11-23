@@ -26,7 +26,6 @@ public static class Baseline
                     "POST /BasketApi.Basket/UpdateBasket",
                 ],
                 [
-                    "OrderStartedIntegrationEvent",
                 ],
                 [
                     "factory x1",
@@ -34,7 +33,6 @@ public static class Baseline
                 [
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Singleton eShop.Basket.API.Repositories.IBasketRepository -> eShop.Basket.API.Repositories.RedisBasketRepository",
-                    "Transient [eShop.Basket.API.IntegrationEvents.EventHandling.Events.OrderStartedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Basket.API.IntegrationEvents.EventHandling.OrderStartedIntegrationEventHandler",
                 ],
                 [
                     "eventlog.IntegrationEventLog",
@@ -216,10 +214,6 @@ public static class Baseline
                     "POST /user/orders",
                 ],
                 [
-                    "OrderStatusChangedToCancelledIntegrationEvent",
-                    "OrderStatusChangedToPaidIntegrationEvent",
-                    "OrderStatusChangedToShippedIntegrationEvent",
-                    "OrderStatusChangedToSubmittedIntegrationEvent",
                 ],
                 [
                     "factory x2",
@@ -230,12 +224,9 @@ public static class Baseline
                     "Scoped eShop.WebApp.Services.BasketState -> eShop.WebApp.Services.BasketState",
                     "Scoped eShop.WebApp.Services.LogOutService -> eShop.WebApp.Services.LogOutService",
                     "Scoped eShop.WebApp.Services.OrderingService -> eShop.WebApp.Services.OrderingService",
+                    "Singleton eShop.Contracts.Ordering.IOrderStatusListener -> eShop.WebApp.Services.OrderStatus.OrderStatusListener",
                     "Singleton eShop.WebApp.Services.OrderStatusNotificationService -> eShop.WebApp.Services.OrderStatusNotificationService",
                     "Singleton eShop.WebAppComponents.Services.IProductImageUrlProvider -> eShop.WebApp.Services.ProductImageUrlProvider",
-                    "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToCancelledIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToCancelledIntegrationEventHandler",
-                    "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToPaidIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToPaidIntegrationEventHandler",
-                    "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToShippedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToShippedIntegrationEventHandler",
-                    "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToSubmittedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToSubmittedIntegrationEventHandler",
                 ],
                 [
                     "eventlog.IntegrationEventLog",

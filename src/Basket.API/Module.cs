@@ -1,7 +1,4 @@
-﻿using System.Text.Json.Serialization;
-using eShop.Basket.API.IntegrationEvents.EventHandling;
-using eShop.Basket.API.IntegrationEvents.EventHandling.Events;
-using eShop.Basket.API.Repositories;
+﻿using eShop.Basket.API.Repositories;
 using eShop.ServiceDefaults;
 using FusionModules;
 
@@ -15,10 +12,6 @@ internal sealed class Module : ModuleBase
     {
         builder.AddRedisClient("redis");
         builder.Services.AddSingleton<IBasketRepository, RedisBasketRepository>();
-
-        builder.AddRabbitMqEventBus("eventbus")
-               .AddSubscription<OrderStartedIntegrationEvent, OrderStartedIntegrationEventHandler>()
-               .ConfigureJsonOptions(options => options.TypeInfoResolverChain.Add(IntegrationEventContext.Default));
 
         builder.Services.AddGrpc();
 
@@ -36,10 +29,4 @@ internal sealed class Module : ModuleBase
                      .RequireAuthorization(AuthenticationExtensions.BearerPolicy);
         });
     }
-}
-
-[JsonSerializable(typeof(OrderStartedIntegrationEvent))]
-partial class IntegrationEventContext : JsonSerializerContext
-{
-
 }
