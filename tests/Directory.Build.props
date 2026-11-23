@@ -5,6 +5,13 @@
     <MSTestAnalysisMode>Recommended</MSTestAnalysisMode>
   </PropertyGroup>
 
+  <!-- A test project needs the Aspire.Hosting.AppHost package only for the paths to DCP and the dashboard: dotnet test must
+       not launch it through aspire run, which the package would make it do. The property is private to the package,
+       check it when Aspire is updated -->
+  <PropertyGroup>
+    <_AspireSuppressCliRunHook>true</_AspireSuppressCliRunHook>
+  </PropertyGroup>
+
   <!-- xUnit settings -->
   <PropertyGroup>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
