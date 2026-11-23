@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Http.HttpResults;
+﻿using System.Security.Claims;
+using eShop.Contracts.Ordering;
+using Microsoft.AspNetCore.Http.HttpResults;
 using CardType = eShop.Ordering.API.Application.Queries.CardType;
 using Order = eShop.Ordering.API.Application.Queries.Order;
 
@@ -13,93 +15,52 @@ internal static class OrdersApi
         api.MapGet("{orderId:int}", GetOrderAsync);
         api.MapGet("/", GetOrdersByUserAsync);
         api.MapGet("/cardtypes", GetCardTypesAsync);
-        api.MapPost("/draft", CreateOrderDraftAsync);
         api.MapPost("/", CreateOrderAsync);
 
         return api;
     }
 
+    // What is wrong with the request is the caller's to know: a validation error, an empty request id, an order that does not
+    // allow the change. Anything else is a failure of the service and ends as a 500
     public static async Task<Results<Ok, BadRequest<string>, ProblemHttpResult>> CancelOrderAsync(
         [FromHeader(Name = "x-requestid")] Guid requestId,
         CancelOrderCommand command,
-        [AsParameters] OrderServices services)
+        OrderCommands commands)
     {
-        if (requestId == Guid.Empty)
-        {
-            return TypedResults.BadRequest("Empty GUID is not valid for request ID");
-        }
-
-        services.Logger.LogInformation(
-            "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            command.GetType().Name,
-            nameof(command.OrderNumber),
-            command.OrderNumber,
-            command);
-
-        bool commandResult;
         try
         {
-            commandResult = await services.Commands.CancelOrderAsync(command, requestId);
+            return await commands.CancelOrderAsync(command.OrderNumber, requestId)
+                ? TypedResults.Ok()
+                : TypedResults.Problem(detail: "Cancel order failed to process.", statusCode: 500);
         }
         catch (OrderingDomainException ex)
         {
-            return TypedResults.BadRequest(Describe(ex));
+            return TypedResults.BadRequest(ex.Message);
         }
-
-        if (!commandResult)
-        {
-            return TypedResults.Problem(detail: "Cancel order failed to process.", statusCode: 500);
-        }
-
-        return TypedResults.Ok();
     }
 
     public static async Task<Results<Ok, BadRequest<string>, ProblemHttpResult>> ShipOrderAsync(
         [FromHeader(Name = "x-requestid")] Guid requestId,
         ShipOrderCommand command,
-        [AsParameters] OrderServices services)
+        OrderCommands commands)
     {
-        if (requestId == Guid.Empty)
-        {
-            return TypedResults.BadRequest("Empty GUID is not valid for request ID");
-        }
-
-        services.Logger.LogInformation(
-            "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            command.GetType().Name,
-            nameof(command.OrderNumber),
-            command.OrderNumber,
-            command);
-
-        bool commandResult;
         try
         {
-            commandResult = await services.Commands.ShipOrderAsync(command, requestId);
+            return await commands.ShipOrderAsync(command.OrderNumber, requestId)
+                ? TypedResults.Ok()
+                : TypedResults.Problem(detail: "Ship order failed to process.", statusCode: 500);
         }
         catch (OrderingDomainException ex)
         {
-            return TypedResults.BadRequest(Describe(ex));
+            return TypedResults.BadRequest(ex.Message);
         }
-
-        if (!commandResult)
-        {
-            return TypedResults.Problem(detail: "Ship order failed to process.", statusCode: 500);
-        }
-
-        return TypedResults.Ok();
     }
 
-    // What is wrong with a command: the errors of the validation one to a line, or what the order does not allow
-    private static string Describe(OrderingDomainException exception)
-        => exception.InnerException is ValidationException validation
-            ? string.Join(Environment.NewLine, validation.Errors.Select(error => error.ErrorMessage))
-            : exception.Message;
-
-    public static async Task<Results<Ok<Order>, NotFound>> GetOrderAsync(int orderId, [AsParameters] OrderServices services)
+    public static async Task<Results<Ok<Order>, NotFound>> GetOrderAsync(int orderId, IOrderQueries queries)
     {
         try
         {
-            var order = await services.Queries.GetOrderAsync(orderId);
+            var order = await queries.GetOrderAsync(orderId);
             return TypedResults.Ok(order);
         }
         catch
@@ -108,10 +69,10 @@ internal static class OrdersApi
         }
     }
 
-    public static async Task<Ok<IEnumerable<OrderSummary>>> GetOrdersByUserAsync([AsParameters] OrderServices services)
+    public static async Task<Ok<IEnumerable<OrderSummary>>> GetOrdersByUserAsync(ClaimsPrincipal user, IOrderQueries queries)
     {
-        var userId = services.IdentityService.GetUserIdentity();
-        var orders = await services.Queries.GetOrdersFromUserAsync(userId);
+        var userId = user.FindFirst("sub")?.Value;
+        var orders = await queries.GetOrdersFromUserAsync(userId);
         return TypedResults.Ok(orders);
     }
 
@@ -121,87 +82,19 @@ internal static class OrdersApi
         return TypedResults.Ok(cardTypes);
     }
 
-    public static async Task<OrderDraftDTO> CreateOrderDraftAsync(CreateOrderDraftCommand command, [AsParameters] OrderServices services)
-    {
-        services.Logger.LogInformation(
-            "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            command.GetType().Name,
-            nameof(command.BuyerId),
-            command.BuyerId,
-            command);
-
-        return await services.Commands.CreateOrderDraftAsync(command);
-    }
-
-    public static async Task<Results<Ok, BadRequest<string>, ProblemHttpResult>> CreateOrderAsync(
+    public static async Task<Results<Ok, BadRequest<string>>> CreateOrderAsync(
         [FromHeader(Name = "x-requestid")] Guid requestId,
         CreateOrderRequest request,
-        [AsParameters] OrderServices services)
+        OrderCommands commands)
     {
-        
-        //mask the credit card number
-        
-        services.Logger.LogInformation(
-            "Sending command: {CommandName} - {IdProperty}: {CommandId}",
-            request.GetType().Name,
-            nameof(request.UserId),
-            request.UserId); //don't log the request as it has CC number
-
-        if (requestId == Guid.Empty)
+        try
         {
-            services.Logger.LogWarning("The request id is missing - UserId: {UserId}", request.UserId);
-            return TypedResults.BadRequest("RequestId is missing.");
-        }
-
-        using (services.Logger.BeginScope(new List<KeyValuePair<string, object>> { new("IdentifiedCommandId", requestId) }))
-        {
-            var maskedCCNumber = request.CardNumber.Substring(request.CardNumber.Length - 4).PadLeft(request.CardNumber.Length, 'X');
-            var createOrderCommand = new CreateOrderCommand(request.Items, request.UserId, request.UserName, request.City, request.Street,
-                request.State, request.Country, request.ZipCode,
-                maskedCCNumber, request.CardHolderName, request.CardExpiration,
-                request.CardSecurityNumber, request.CardTypeId);
-
-            services.Logger.LogInformation(
-                "Sending command: {CommandName} - {IdProperty}: {CommandId}",
-                createOrderCommand.GetType().Name,
-                nameof(requestId),
-                requestId);
-
-            bool result;
-            try
-            {
-                result = await services.Commands.CreateOrderAsync(createOrderCommand, requestId);
-            }
-            catch (OrderingDomainException ex)
-            {
-                services.Logger.LogWarning("CreateOrderCommand is not valid - RequestId: {RequestId}", requestId);
-                return TypedResults.BadRequest(Describe(ex));
-            }
-
-            if (!result)
-            {
-                services.Logger.LogWarning("CreateOrderCommand failed - RequestId: {RequestId}", requestId);
-                return TypedResults.Problem(detail: "Create order failed to process.", statusCode: 500);
-            }
-
-            services.Logger.LogInformation("CreateOrderCommand succeeded - RequestId: {RequestId}", requestId);
+            await commands.CreateOrderAsync(request, requestId);
             return TypedResults.Ok();
+        }
+        catch (OrderingDomainException ex)
+        {
+            return TypedResults.BadRequest(ex.Message);
         }
     }
 }
-
-internal record CreateOrderRequest(
-    string UserId,
-    string UserName,
-    string City,
-    string Street,
-    string State,
-    string Country,
-    string ZipCode,
-    string CardNumber,
-    string CardHolderName,
-    DateTime CardExpiration,
-    string CardSecurityNumber,
-    int CardTypeId,
-    string Buyer,
-    List<BasketItem> Items);

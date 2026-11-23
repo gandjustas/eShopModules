@@ -3,7 +3,7 @@
 namespace eShop.Ordering.Domain.AggregatesModel.BuyerAggregate;
 
 public class Buyer
-    : Entity, IAggregateRoot
+    : Entity
 {
     [Required]
     public string IdentityGuid { get; private set; }
