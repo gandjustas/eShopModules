@@ -3,6 +3,7 @@ using eShop.Contracts.Basket;
 using eShop.Contracts.Catalog;
 using eShop.Contracts.Ordering;
 using eShop.Contracts.Payment;
+using eShop.Contracts.Webhooks;
 using Order = eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order;
 using eShop.Ordering.API.Extensions;
 
@@ -19,8 +20,8 @@ internal class OrderCommands(
     IBasketService baskets,
     IEnumerable<IOrderStatusListener> listeners,
     IPaymentService payments,
+    IWebhookEvents webhooks,
     IRequestManager requests,
-    IOrderingIntegrationEventService integrationEvents,
     IServiceProvider services,
     ILogger<OrderCommands> logger) : IOrderCommands
 {
@@ -92,7 +93,9 @@ internal class OrderCommands(
             }
 
             order.SetShippedStatus();
-            await TellAsync(order, (order, buyer) => new OrderStatusChangedToShippedIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid));
+            await TellAsync(order, (order, buyer) => webhooks.EnqueueAsync(
+                WebhookTypes.OrderShipped,
+                new { OrderId = order.Id, OrderStatus = order.OrderStatus.ToString(), BuyerName = buyer.Name }));
             await context.SaveChangesAsync();
             return true;
         });
@@ -125,7 +128,9 @@ internal class OrderCommands(
             }
 
             order.SetPaidStatus();
-            await TellAsync(order, (order, buyer) => new OrderStatusChangedToPaidIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid));
+            await TellAsync(order, (order, buyer) => webhooks.EnqueueAsync(
+                WebhookTypes.OrderPaid,
+                new { OrderId = order.Id, OrderStatus = order.OrderStatus.ToString() }));
             await context.SaveChangesAsync();
             return true;
         });
@@ -156,17 +161,17 @@ internal class OrderCommands(
         => context.Orders.Include(o => o.OrderItems).SingleOrDefaultAsync(o => o.Id == orderNumber);
 
     /// <summary>
-    /// Tells the others that the status of the order changed: the event the status asks for goes into the transaction,
-    /// the buyer is told after the commit.
+    /// Tells the others that the status of the order changed: what the status asks for (the hooks of the clients) is queued
+    /// in the transaction, the buyer is told after the commit.
     /// </summary>
-    private async Task TellAsync(Order order, Func<Order, Buyer, IntegrationEvent> toEvent = null)
+    private async Task TellAsync(Order order, Func<Order, Buyer, Task> inTransaction = null)
     {
         OrderingApiTrace.LogOrderStatusUpdated(logger, order.Id, order.OrderStatus);
         var buyer = await context.Buyers.SingleAsync(b => b.Id == order.BuyerId.Value);
 
-        if (toEvent != null)
+        if (inTransaction != null)
         {
-            await integrationEvents.AddAndSaveEventAsync(toEvent(order, buyer));
+            await inTransaction(order, buyer);
         }
 
         Notify(buyer.IdentityGuid);
@@ -267,8 +272,6 @@ internal class OrderCommands(
             result = await work();
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
-
-            await integrationEvents.PublishEventsThroughEventBusAsync(transaction.TransactionId);
         });
 
         await RunAfterCommitAsync();

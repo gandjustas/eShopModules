@@ -3,7 +3,7 @@
 using eShop.Contracts.Basket;
 using eShop.Contracts.Catalog;
 using eShop.Contracts.Payment;
-using eShop.Ordering.API.Application.IntegrationEvents;
+using eShop.Contracts.Webhooks;
 using eShop.Ordering.API.Application.Validations;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +14,7 @@ public class OrderCommandsTest
 {
     private readonly DbContext _context = Substitute.For<DbContext>();
     private readonly IRequestManager _requests = Substitute.For<IRequestManager>();
-    private readonly IOrderingIntegrationEventService _integrationEvents = Substitute.For<IOrderingIntegrationEventService>();
+    private readonly IWebhookEvents _webhooks = Substitute.For<IWebhookEvents>();
     private readonly OrderCommands _commands;
 
     public OrderCommandsTest()
@@ -25,7 +25,7 @@ public class OrderCommandsTest
         var provider = services.BuildServiceProvider();
 
         // The tests below end before the transaction would be opened: the context is not touched
-        _commands = new OrderCommands(_context, Substitute.For<IStockService>(), Substitute.For<IBasketService>(), [], Substitute.For<IPaymentService>(), _requests, _integrationEvents, provider, Substitute.For<ILogger<OrderCommands>>());
+        _commands = new OrderCommands(_context, Substitute.For<IStockService>(), Substitute.For<IBasketService>(), [], Substitute.For<IPaymentService>(), _webhooks, _requests, provider, Substitute.For<ILogger<OrderCommands>>());
     }
 
     [TestMethod]
@@ -44,7 +44,7 @@ public class OrderCommandsTest
         await _requests.DidNotReceiveWithAnyArgs().ExistAsync(default);
         await _requests.DidNotReceiveWithAnyArgs().TryCreateRequestForCommandAsync<CreateOrderCommand>(default);
         Assert.IsEmpty(_context.ReceivedCalls());
-        await _integrationEvents.DidNotReceiveWithAnyArgs().AddAndSaveEventAsync(default);
+        await _webhooks.DidNotReceiveWithAnyArgs().EnqueueAsync(default!, default!);
     }
 
     [TestMethod]

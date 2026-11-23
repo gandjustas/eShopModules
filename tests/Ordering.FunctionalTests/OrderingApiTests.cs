@@ -440,6 +440,71 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     }
 
     [Fact]
+    public async Task ThePaymentOfAnOrderQueuesTheOrderPaidHookAndTheShipmentTheOrderShippedHook()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+        Assert.DoesNotContain(_fixture.Webhooks.Queued, hook => hook.Payload.Contains($"\"OrderId\":{orderNumber},"));
+
+        Assert.True(await ordering.StartFulfilmentAsync(orderNumber));
+        Assert.Contains(_fixture.Webhooks.Queued, hook => hook.Type == "OrderPaid" && hook.Payload.Contains($"\"OrderId\":{orderNumber},"));
+
+        Assert.Equal(HttpStatusCode.OK, (await PutOrderCommandAsync("api/orders/ship", orderNumber, Guid.NewGuid())).StatusCode);
+        Assert.Contains(_fixture.Webhooks.Queued, hook => hook.Type == "OrderShipped" && hook.Payload.Contains($"\"OrderId\":{orderNumber},"));
+    }
+
+    [Fact]
+    public async Task AnOrderWhoseCardIsDeclinedQueuesNoPaidHook()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+
+        _fixture.Payment.Succeeds = false;
+        try
+        {
+            Assert.True(await ordering.StartFulfilmentAsync(orderNumber));
+        }
+        finally
+        {
+            _fixture.Payment.Succeeds = true;
+        }
+
+        Assert.DoesNotContain(_fixture.Webhooks.Queued, hook => hook.Payload.Contains($"\"OrderId\":{orderNumber},"));
+    }
+
+    [Fact]
+    public async Task WhenTheHookCannotBeQueuedTheOrderIsNotPaid()
+    {
+        const int product = 19;
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var stock = await StockOfAsync(product);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(Item(product, quantity: 1)), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+
+        // The payment, the status and the hook are one transaction: when the last fails the others go back
+        _fixture.Webhooks.Fails = true;
+        try
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ordering.StartFulfilmentAsync(orderNumber));
+        }
+        finally
+        {
+            _fixture.Webhooks.Fails = false;
+        }
+
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Submitted, await StatusOfAsync(orderNumber));
+        Assert.Equal(stock - 1, await StockOfAsync(product));
+        Assert.Contains(orderNumber, await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero));
+        Assert.True(await ordering.StartFulfilmentAsync(orderNumber));
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Paid, await StatusOfAsync(orderNumber));
+    }
+
+    [Fact]
     public async Task ConcurrentFirstOrdersOfANewBuyerAreAllCreatedWithASingleBuyer()
     {
         const int orders = 8;

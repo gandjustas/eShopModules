@@ -157,7 +157,6 @@ public static class Baseline
                     "Scoped eShop.Ordering.API.Application.Validations.ShipOrderCommandValidator -> eShop.Ordering.API.Application.Validations.ShipOrderCommandValidator",
                     "Scoped eShop.ServiceDefaults.IModuleSeeder -> eShop.Ordering.API.Infrastructure.OrderingSeed",
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
-                    "Transient eShop.Ordering.API.Application.IntegrationEvents.IOrderingIntegrationEventService -> eShop.Ordering.API.Application.IntegrationEvents.OrderingIntegrationEventService",
                     "Transient eShop.Ordering.API.Infrastructure.Services.IIdentityService -> eShop.Ordering.API.Infrastructure.Services.IdentityService",
                 ],
                 [
@@ -278,8 +277,6 @@ public static class Baseline
                     "POST /api/webhooks/",
                 ],
                 [
-                    "OrderStatusChangedToPaidIntegrationEvent",
-                    "OrderStatusChangedToShippedIntegrationEvent",
                     "ProductPriceChangedIntegrationEvent",
                 ],
                 [
@@ -288,10 +285,7 @@ public static class Baseline
                 [
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Transient Webhooks.API.Services.IGrantUrlTesterService -> Webhooks.API.Services.GrantUrlTesterService",
-                    "Transient Webhooks.API.Services.IWebhooksRetriever -> Webhooks.API.Services.WebhooksRetriever",
                     "Transient Webhooks.API.Services.IWebhooksSender -> Webhooks.API.Services.WebhooksSender",
-                    "Transient [Webhooks.API.IntegrationEvents.OrderStatusChangedToPaidIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> Webhooks.API.IntegrationEvents.OrderStatusChangedToPaidIntegrationEventHandler",
-                    "Transient [Webhooks.API.IntegrationEvents.OrderStatusChangedToShippedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> Webhooks.API.IntegrationEvents.OrderStatusChangedToShippedIntegrationEventHandler",
                     "Transient [Webhooks.API.IntegrationEvents.ProductPriceChangedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> Webhooks.API.IntegrationEvents.ProductPriceChangedIntegrationEventHandler",
                 ],
                 [

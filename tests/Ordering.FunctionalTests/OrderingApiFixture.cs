@@ -9,6 +9,7 @@ using System.Collections.Concurrent;
 using eShop.Contracts.Basket;
 using eShop.Contracts.Ordering;
 using eShop.Contracts.Payment;
+using eShop.Contracts.Webhooks;
 using eShop.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
 using FusionModules.Testing;
@@ -32,6 +33,9 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<webapp::Pr
 
     /// <summary>The storefront of the tests: it remembers which buyers were told that an order changed.</summary>
     public RecordingListener Listener { get; } = new();
+
+    /// <summary>The webhooks of the tests: it remembers which hooks were queued.</summary>
+    public RecordingWebhooks Webhooks { get; } = new();
 
     private string _postgresConnectionString;
 
@@ -76,6 +80,7 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<webapp::Pr
             services.AddSingleton<IPaymentService>(Payment);
             services.AddSingleton<IBasketService>(Baskets);
             services.AddSingleton<IOrderStatusListener>(Listener);
+            services.AddSingleton<IWebhookEvents>(Webhooks);
             // Политика Bearer проверяла бы токен схемой JwtBearer; тесту хватает пользователя, которого ставит middleware
             services.PostConfigure<AuthorizationOptions>(options =>
                 options.AddPolicy(AuthenticationExtensions.BearerPolicy, policy => policy.RequireAuthenticatedUser()));
@@ -130,6 +135,24 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<webapp::Pr
         public Task<IReadOnlyCollection<BasketQuantity>> GetBasketAsync(string buyerId) => throw new NotSupportedException();
 
         public Task UpdateBasketAsync(string buyerId, IReadOnlyCollection<BasketQuantity> items) => throw new NotSupportedException();
+    }
+
+    public sealed class RecordingWebhooks : IWebhookEvents
+    {
+        public ConcurrentQueue<(string Type, string Payload)> Queued { get; } = new();
+
+        public bool Fails { get; set; }
+
+        public Task EnqueueAsync(string hookType, object payload)
+        {
+            if (Fails)
+            {
+                throw new InvalidOperationException("The hooks cannot be queued");
+            }
+
+            Queued.Enqueue((hookType, System.Text.Json.JsonSerializer.Serialize(payload)));
+            return Task.CompletedTask;
+        }
     }
 
     public sealed class RecordingListener : IOrderStatusListener

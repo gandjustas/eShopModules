@@ -10,13 +10,17 @@ internal sealed class Module : ModuleBase
     protected override void ConfigureServices(IHostApplicationBuilder builder)
     {
         builder.AddRabbitMqEventBus("eventbus")
-               .AddSubscription<ProductPriceChangedIntegrationEvent, ProductPriceChangedIntegrationEventHandler>()
-               .AddSubscription<OrderStatusChangedToShippedIntegrationEvent, OrderStatusChangedToShippedIntegrationEventHandler>()
-               .AddSubscription<OrderStatusChangedToPaidIntegrationEvent, OrderStatusChangedToPaidIntegrationEventHandler>();
+               .AddSubscription<ProductPriceChangedIntegrationEvent, ProductPriceChangedIntegrationEventHandler>();
 
         builder.Services.AddTransient<IGrantUrlTesterService, GrantUrlTesterService>();
-        builder.Services.AddTransient<IWebhooksRetriever, WebhooksRetriever>();
         builder.Services.AddTransient<IWebhooksSender, WebhooksSender>();
+
+        // The hooks of the events are queued in the transaction of the event and sent by a worker
+        builder.Services.AddScoped<eShop.Contracts.Webhooks.IWebhookEvents, WebhookEvents>();
+        builder.Services.AddOptions<WebhookDeliveryOptions>()
+            .BindConfiguration(nameof(WebhookDeliveryOptions));
+        builder.Services.AddSingleton<WebhookDeliveryService>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<WebhookDeliveryService>());
     }
     protected override void Configure(IApplicationBuilder app)
     {

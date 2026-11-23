@@ -2,34 +2,32 @@
 
 internal class WebhooksSender(IHttpClientFactory httpClientFactory, ILogger<WebhooksSender> logger) : IWebhooksSender
 {
-    public async Task SendAll(IEnumerable<WebhookSubscription> receivers, WebhookData data)
+    public async Task<bool> SendAsync(string destUrl, string token, string json, CancellationToken cancellationToken)
     {
         var client = httpClientFactory.CreateClient();
-        var json = JsonSerializer.Serialize(data);
-        var tasks = receivers.Select(r => OnSendData(r, json, client));
-        await Task.WhenAll(tasks);
-    }
-
-    private Task OnSendData(WebhookSubscription subs, string jsonData, HttpClient client)
-    {
-        var request = new HttpRequestMessage()
+        using var request = new HttpRequestMessage()
         {
-            RequestUri = new Uri(subs.DestUrl, UriKind.Absolute),
+            RequestUri = new Uri(destUrl, UriKind.Absolute),
             Method = HttpMethod.Post,
-            Content = new StringContent(jsonData, Encoding.UTF8, "application/json")
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
 
-        if (!string.IsNullOrWhiteSpace(subs.Token))
+        if (!string.IsNullOrWhiteSpace(token))
         {
-            request.Headers.Add("X-eshop-whtoken", subs.Token);
+            request.Headers.Add("X-eshop-whtoken", token);
         }
 
         if (logger.IsEnabled(LogLevel.Debug))
         {
-            logger.LogDebug("Sending hook to {DestUrl} of type {Type}", subs.DestUrl, subs.Type);
+            logger.LogDebug("Sending hook to {DestUrl}", destUrl);
         }
 
-        return client.SendAsync(request);
-    }
+        using var response = await client.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            logger.LogWarning("The client {DestUrl} answered {StatusCode} to the hook", destUrl, (int)response.StatusCode);
+        }
 
+        return response.IsSuccessStatusCode;
+    }
 }

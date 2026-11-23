@@ -19,6 +19,9 @@ public sealed class WebhooksApiFixture : ModularWebApplicationFactory<webapp::Pr
     private string _databaseConnectionString = null!;
     private string _rabbitMqConnectionString = null!;
 
+    /// <summary>The clients of the tests: it answers what a test says and remembers what was sent.</summary>
+    public RecordingSender Sender { get; } = new();
+
     public WebhooksApiFixture()
         : base(["Webhooks.API"])
     {
@@ -44,6 +47,11 @@ public sealed class WebhooksApiFixture : ModularWebApplicationFactory<webapp::Pr
             .UseSetting("CallBackUrl", "http://identity.test")
             .UseSetting("Identity:Url", "http://identity.test")
             .UseSetting("ConnectionStrings:EventBus", "amqp://127.0.0.1:1")
+            // The worker waits an hour between its looks: the tests of the deliveries drive it by hand
+            .UseSetting("WebhookDeliveryOptions:PollSeconds", "3600")
+            .UseSetting("WebhookDeliveryOptions:MaxAttempts", "3")
+            .UseSetting("WebhookDeliveryOptions:RetryDelaySeconds", "2")
+            .UseSetting("WebhookDeliveryOptions:BatchSize", "50")
             // The host has one module, so the storefront services that need the other modules cannot be built
             .UseDefaultServiceProvider(options => options.ValidateOnBuild = false);
         base.ConfigureWebHost(builder);
@@ -62,6 +70,9 @@ public sealed class WebhooksApiFixture : ModularWebApplicationFactory<webapp::Pr
         });
         builder.ConfigureServices(services =>
         {
+            services.RemoveAll<IWebhooksSender>();
+            services.AddSingleton<RecordingSender>(Sender);
+            services.AddSingleton<IWebhooksSender>(Sender);
             services.RemoveAll<IGrantUrlTesterService>();
             services.AddSingleton<IGrantUrlTesterService, ConfigurableGrantUrlTester>();
             services.AddSingleton<IStartupFilter>(new TestAuthenticationStartupFilter());

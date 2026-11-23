@@ -10,14 +10,6 @@ internal static class Extensions
         // The DbContext is the host's: it composes the model from the entity configurations of the modules
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IModuleSeeder, OrderingSeed>());
 
-        // Add the integration services that consume the DbContext
-        // С ключом: журнал событий общий, но сервисы модулей получают его под своим именем
-        services.AddKeyedTransient<IIntegrationEventLogService, IntegrationEventLogService<DbContext>>("ordering");
-
-        services.AddTransient<IOrderingIntegrationEventService, OrderingIntegrationEventService>();
-
-        builder.AddRabbitMqEventBus("eventbus");
-
         services.AddHttpContextAccessor();
         services.AddTransient<IIdentityService, IdentityService>();
 

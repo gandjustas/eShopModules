@@ -30,42 +30,65 @@ public class WebhookTests
     }
 
     [TestMethod]
-    public async Task SenderPostsPayloadAndTokenToEveryReceiver()
+    public async Task SenderPostsPayloadAndTokenToTheReceiver()
     {
-        var handler = new RecordingHandler();
-        var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(handler));
-        var sender = new WebhooksSender(factory, NullLogger<WebhooksSender>.Instance);
-        var receivers = new[]
-        {
-            new WebhookSubscription
-            {
-                DestUrl = "https://receiver.test/hook",
-                Token = "token",
-                Type = WebhookType.OrderPaid
-            }
-        };
-        var data = new WebhookData(WebhookType.OrderPaid, "payload");
+        var handler = new RecordingHandler(HttpStatusCode.OK);
+        var sender = CreateSender(handler);
 
-        await sender.SendAll(receivers, data);
+        var taken = await sender.SendAsync("https://receiver.test/hook", "token", "{\"Type\":\"OrderPaid\"}", TestContext.CancellationToken);
 
+        Assert.IsTrue(taken);
         Assert.HasCount(1, handler.Requests);
         var request = handler.Requests[0];
         Assert.AreEqual(HttpMethod.Post, request.Method);
-        Assert.AreEqual("token", request.Headers.GetValues("X-eshop-whtoken").Single());
-        Assert.Contains("payload", await request.Content!.ReadAsStringAsync(TestContext.CancellationToken));
+        Assert.AreEqual("https://receiver.test/hook", request.Uri);
+        Assert.AreEqual("token", request.Token);
     }
 
-    private sealed class RecordingHandler : HttpMessageHandler
+    [TestMethod]
+    public async Task SenderPostsTheHookAsItIs()
     {
-        public List<HttpRequestMessage> Requests { get; } = [];
+        var handler = new RecordingHandler(HttpStatusCode.OK);
+        var sender = CreateSender(handler);
 
-        protected override Task<HttpResponseMessage> SendAsync(
+        await sender.SendAsync("https://receiver.test/hook", null!, "{\"Type\":\"OrderPaid\"}", TestContext.CancellationToken);
+
+        Assert.AreEqual("{\"Type\":\"OrderPaid\"}", handler.Requests.Single().Body);
+        Assert.IsNull(handler.Requests.Single().Token);
+    }
+
+    [TestMethod]
+    [DataRow(HttpStatusCode.InternalServerError)]
+    [DataRow(HttpStatusCode.NotFound)]
+    public async Task SenderSaysWhenTheReceiverDoesNotTakeTheHook(HttpStatusCode answer)
+    {
+        var sender = CreateSender(new RecordingHandler(answer));
+
+        var taken = await sender.SendAsync("https://receiver.test/hook", "token", "{}", TestContext.CancellationToken);
+
+        Assert.IsFalse(taken);
+    }
+
+    private static WebhooksSender CreateSender(HttpMessageHandler handler)
+    {
+        var factory = Substitute.For<IHttpClientFactory>();
+        factory.CreateClient(Arg.Any<string>()).Returns(new HttpClient(handler));
+        return new WebhooksSender(factory, NullLogger<WebhooksSender>.Instance);
+    }
+
+    private sealed record Posted(HttpMethod Method, string Uri, string? Token, string Body);
+
+    private sealed class RecordingHandler(HttpStatusCode answer) : HttpMessageHandler
+    {
+        public List<Posted> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            Requests.Add(request);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+            var token = request.Headers.TryGetValues("X-eshop-whtoken", out var values) ? values.Single() : null;
+            Requests.Add(new Posted(request.Method, request.RequestUri!.ToString(), token, await request.Content!.ReadAsStringAsync(cancellationToken)));
+            return new HttpResponseMessage(answer);
         }
     }
 }
