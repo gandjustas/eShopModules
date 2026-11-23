@@ -83,6 +83,61 @@ public class OrdersWebApiTest
     }
 
     [TestMethod]
+    public async Task Create_order_that_is_not_valid_is_a_bad_request_with_the_errors()
+    {
+        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CreateOrderCommand, bool>>(), default)
+            .Returns<Task<bool>>(_ => throw NotValid("City", "'City' must not be empty."));
+
+        var result = await OrdersApi.CreateOrderAsync(Guid.NewGuid(), FakeCreateOrderRequest(), Services());
+
+        var badRequest = Assert.IsInstanceOfType<BadRequest<string>>(result.Result);
+        Assert.Contains("'City' must not be empty.", badRequest.Value);
+    }
+
+    [TestMethod]
+    public async Task Create_order_that_fails_is_a_problem_and_not_ok()
+    {
+        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CreateOrderCommand, bool>>(), default)
+            .Returns(Task.FromResult(false));
+
+        var result = await OrdersApi.CreateOrderAsync(Guid.NewGuid(), FakeCreateOrderRequest(), Services());
+
+        var problem = Assert.IsInstanceOfType<ProblemHttpResult>(result.Result);
+        Assert.AreEqual(500, problem.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Cancel_order_that_is_not_valid_is_a_bad_request()
+    {
+        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CancelOrderCommand, bool>>(), default)
+            .Returns<Task<bool>>(_ => throw NotValid("OrderNumber", "'Order Number' must not be empty."));
+
+        var result = await OrdersApi.CancelOrderAsync(Guid.NewGuid(), new CancelOrderCommand(1), Services());
+
+        Assert.IsInstanceOfType<BadRequest<string>>(result.Result);
+    }
+
+    [TestMethod]
+    public async Task Ship_order_that_is_not_valid_is_a_bad_request()
+    {
+        _mediatorMock.Send(Arg.Any<IdentifiedCommand<ShipOrderCommand, bool>>(), default)
+            .Returns<Task<bool>>(_ => throw NotValid("OrderNumber", "'Order Number' must not be empty."));
+
+        var result = await OrdersApi.ShipOrderAsync(Guid.NewGuid(), new ShipOrderCommand(1), Services());
+
+        Assert.IsInstanceOfType<BadRequest<string>>(result.Result);
+    }
+
+    private OrderServices Services() => new(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+
+    private static OrderingDomainException NotValid(string property, string message)
+        => new("Command Validation Errors", new FluentValidation.ValidationException("Validation exception", [new FluentValidation.Results.ValidationFailure(property, message)]));
+
+    private static CreateOrderRequest FakeCreateOrderRequest()
+        => new("1", "user", "city", "street", "state", "country", "zip", "XXXXXXXXXXXX0005", "holder",
+            DateTime.UtcNow.AddYears(1), "123", 1, "buyer", [new BasketItem { ProductId = 1, ProductName = "name", UnitPrice = 10, Quantity = 1 }]);
+
+    [TestMethod]
     public async Task Get_orders_success()
     {
         // Arrange

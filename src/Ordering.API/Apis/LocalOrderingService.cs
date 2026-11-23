@@ -20,7 +20,7 @@ internal sealed class LocalOrderingService(IServiceScopeFactory scopes) : IOrder
         await using var scope = scopes.CreateAsyncScope();
         var services = ActivatorUtilities.CreateInstance<OrderServices>(scope.ServiceProvider);
 
-        await OrdersApi.CreateOrderAsync(requestId, new CreateOrderRequest(
+        var result = await OrdersApi.CreateOrderAsync(requestId, new CreateOrderRequest(
             request.UserId, request.UserName, request.City, request.Street, request.State, request.Country,
             request.ZipCode, request.CardNumber, request.CardHolderName, request.CardExpiration,
             request.CardSecurityNumber, request.CardTypeId, request.Buyer,
@@ -31,6 +31,15 @@ internal sealed class LocalOrderingService(IServiceScopeFactory scopes) : IOrder
                 UnitPrice = item.UnitPrice,
                 Quantity = item.Quantity,
             })]), services);
+
+        // The storefront is told what went wrong, as a caller of the API is
+        switch (result.Result)
+        {
+            case Microsoft.AspNetCore.Http.HttpResults.BadRequest<string> badRequest:
+                throw new InvalidOperationException($"The order is not valid: {badRequest.Value}");
+            case Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult problem:
+                throw new InvalidOperationException($"The order was not created: {problem.ProblemDetails.Detail}");
+        }
     }
 
     public async Task<IReadOnlyList<int>> GetOrdersAfterGracePeriodAsync(TimeSpan gracePeriod)

@@ -96,7 +96,9 @@ internal abstract class IdentifiedCommandHandler<T, R> : IRequestHandler<Identif
 
                 return result;
             }
-            catch
+            // A command that is not valid is the caller's mistake, not a failure to run: it is thrown, so the request
+            // is not recorded (the transaction is rolled back) and the caller is told what is wrong
+            catch (Exception ex) when (ex is not OrderingDomainException { InnerException: ValidationException })
             {
                 return default;
             }

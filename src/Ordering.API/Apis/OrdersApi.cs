@@ -38,7 +38,15 @@ internal static class OrdersApi
             requestCancelOrder.Command.OrderNumber,
             requestCancelOrder);
 
-        var commandResult = await services.Mediator.Send(requestCancelOrder);
+        bool commandResult;
+        try
+        {
+            commandResult = await services.Mediator.Send(requestCancelOrder);
+        }
+        catch (OrderingDomainException ex) when (ex.InnerException is ValidationException validation)
+        {
+            return TypedResults.BadRequest(Describe(validation));
+        }
 
         if (!commandResult)
         {
@@ -67,7 +75,15 @@ internal static class OrdersApi
             requestShipOrder.Command.OrderNumber,
             requestShipOrder);
 
-        var commandResult = await services.Mediator.Send(requestShipOrder);
+        bool commandResult;
+        try
+        {
+            commandResult = await services.Mediator.Send(requestShipOrder);
+        }
+        catch (OrderingDomainException ex) when (ex.InnerException is ValidationException validation)
+        {
+            return TypedResults.BadRequest(Describe(validation));
+        }
 
         if (!commandResult)
         {
@@ -76,6 +92,10 @@ internal static class OrdersApi
 
         return TypedResults.Ok();
     }
+
+    // What is wrong with a command, one error to a line
+    private static string Describe(ValidationException validation)
+        => string.Join(Environment.NewLine, validation.Errors.Select(error => error.ErrorMessage));
 
     public static async Task<Results<Ok<Order>, NotFound>> GetOrderAsync(int orderId, [AsParameters] OrderServices services)
     {
@@ -115,7 +135,7 @@ internal static class OrdersApi
         return await services.Mediator.Send(command);
     }
 
-    public static async Task<Results<Ok, BadRequest<string>>> CreateOrderAsync(
+    public static async Task<Results<Ok, BadRequest<string>, ProblemHttpResult>> CreateOrderAsync(
         [FromHeader(Name = "x-requestid")] Guid requestId,
         CreateOrderRequest request,
         [AsParameters] OrderServices services)
@@ -152,17 +172,24 @@ internal static class OrdersApi
                 requestCreateOrder.Id,
                 requestCreateOrder);
 
-            var result = await services.Mediator.Send(requestCreateOrder);
-
-            if (result)
+            bool result;
+            try
             {
-                services.Logger.LogInformation("CreateOrderCommand succeeded - RequestId: {RequestId}", requestId);
+                result = await services.Mediator.Send(requestCreateOrder);
             }
-            else
+            catch (OrderingDomainException ex) when (ex.InnerException is ValidationException validation)
+            {
+                services.Logger.LogWarning("CreateOrderCommand is not valid - RequestId: {RequestId}", requestId);
+                return TypedResults.BadRequest(Describe(validation));
+            }
+
+            if (!result)
             {
                 services.Logger.LogWarning("CreateOrderCommand failed - RequestId: {RequestId}", requestId);
+                return TypedResults.Problem(detail: "Create order failed to process.", statusCode: 500);
             }
 
+            services.Logger.LogInformation("CreateOrderCommand succeeded - RequestId: {RequestId}", requestId);
             return TypedResults.Ok();
         }
     }

@@ -148,17 +148,54 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
             Quantity = 1,
             PictureUrl = null
         };
-        var cardExpirationDate = Convert.ToDateTime("2023-12-22T12:34:24.334Z");
-        var OrderRequest = new CreateOrderRequest("1", "TestUser", null, null, null, null, null, "XXXXXXXXXXXX0005", "Test User", cardExpirationDate, "test buyer", 1, null, new List<BasketItem> { item });
-        var content = new StringContent(JsonSerializer.Serialize(OrderRequest), UTF8Encoding.UTF8, "application/json")
-        {
-            Headers = { { "x-requestid", Guid.NewGuid().ToString() } }
-        };
-        var response = await _httpClient.PostAsync("api/orders", content, TestContext.Current.CancellationToken);
-        var s = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var OrderRequest = ValidOrderRequest(item);
+        var response = await PostOrderAsync(OrderRequest, Guid.NewGuid());
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AddNewOrderWithAnExpiredCardIsABadRequestAndCreatesNothing()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+
+        var response = await PostOrderAsync(ValidOrderRequest() with { CardExpiration = DateTime.UtcNow.AddYears(-1) }, Guid.NewGuid());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("expiration", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(before.Count, (await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Count);
+    }
+
+    [Fact]
+    public async Task AddNewOrderWithoutAnAddressIsABadRequestAndCreatesNothing()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+
+        var response = await PostOrderAsync(ValidOrderRequest() with { City = null, Street = null }, Guid.NewGuid());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("City", body);
+        Assert.Contains("Street", body);
+        Assert.Equal(before.Count, (await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Count);
+    }
+
+    [Fact]
+    public async Task AFailedRequestIsNotRememberedSoTheSameIdCanBeSentAgainWithValidData()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var requestId = Guid.NewGuid();
+
+        var invalid = await PostOrderAsync(ValidOrderRequest() with { CardExpiration = DateTime.UtcNow.AddYears(-1) }, requestId);
+        var valid = await PostOrderAsync(ValidOrderRequest(), requestId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+        Assert.Equal(before.Count + 1, (await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Count);
     }
 
     [Fact]
@@ -167,13 +204,7 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
         var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
         var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
 
-        var item = new BasketItem { Id = "1", ProductId = 12, ProductName = "Test", UnitPrice = 10, OldUnitPrice = 9, Quantity = 1 };
-        var request = new CreateOrderRequest("1", "TestUser", "Redmond", "15703 NE 61st Ct", "WA", "U.S.", "98052", "XXXXXXXXXXXX0005", "Test User", DateTime.UtcNow.AddYears(1), "123", 1, null, new List<BasketItem> { item });
-        var content = new StringContent(JsonSerializer.Serialize(request), UTF8Encoding.UTF8, "application/json")
-        {
-            Headers = { { "x-requestid", Guid.NewGuid().ToString() } }
-        };
-        var response = await _httpClient.PostAsync("api/orders", content, TestContext.Current.CancellationToken);
+        var response = await PostOrderAsync(ValidOrderRequest(), Guid.NewGuid());
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var after = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
@@ -255,6 +286,17 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
         Assert.All(orderItemsProductIds, orderItemProdId => payloadItemsProductIds.Contains(orderItemProdId));
         // TODO: might need to add more asserts in here
     }
+
+    private static CreateOrderRequest ValidOrderRequest(BasketItem item = null)
+        => new("1", "TestUser", "Redmond", "15703 NE 61st Ct", "WA", "U.S.", "98052", "XXXXXXXXXXXX0005", "Test User",
+            DateTime.UtcNow.AddYears(1), "123", 1, null,
+            [item ?? new BasketItem { Id = "1", ProductId = 12, ProductName = "Test", UnitPrice = 10, OldUnitPrice = 9, Quantity = 1 }]);
+
+    private Task<HttpResponseMessage> PostOrderAsync(CreateOrderRequest request, Guid requestId)
+        => _httpClient.PostAsync("api/orders", new StringContent(JsonSerializer.Serialize(request), UTF8Encoding.UTF8, "application/json")
+        {
+            Headers = { { "x-requestid", requestId.ToString() } }
+        }, TestContext.Current.CancellationToken);
 
     string BuildOrder()
     {
