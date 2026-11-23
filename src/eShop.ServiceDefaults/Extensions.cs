@@ -39,7 +39,7 @@ public static partial class Extensions
     /// </remarks>
     public static IHostApplicationBuilder AddBasicServiceDefaults(this IHostApplicationBuilder builder)
     {
-        // Default health checks assume the event bus and self health checks
+        // Default health checks assume the self health check
         builder.AddDefaultHealthChecks();
 
         builder.ConfigureOpenTelemetry();
