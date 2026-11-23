@@ -128,6 +128,30 @@ public class OrdersWebApiTest
         Assert.IsInstanceOfType<BadRequest<string>>(result.Result);
     }
 
+    [TestMethod]
+    public async Task Cancel_order_that_cannot_be_cancelled_is_a_bad_request_with_the_reason()
+    {
+        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CancelOrderCommand, bool>>(), default)
+            .Returns<Task<bool>>(_ => throw new OrderingDomainException("Is not possible to change the order status from Paid to Cancelled."));
+
+        var result = await OrdersApi.CancelOrderAsync(Guid.NewGuid(), new CancelOrderCommand(1), Services());
+
+        var badRequest = Assert.IsInstanceOfType<BadRequest<string>>(result.Result);
+        Assert.Contains("from Paid to Cancelled", badRequest.Value);
+    }
+
+    [TestMethod]
+    public async Task Ship_order_that_cannot_be_shipped_is_a_bad_request_with_the_reason()
+    {
+        _mediatorMock.Send(Arg.Any<IdentifiedCommand<ShipOrderCommand, bool>>(), default)
+            .Returns<Task<bool>>(_ => throw new OrderingDomainException("Is not possible to change the order status from Submitted to Shipped."));
+
+        var result = await OrdersApi.ShipOrderAsync(Guid.NewGuid(), new ShipOrderCommand(1), Services());
+
+        var badRequest = Assert.IsInstanceOfType<BadRequest<string>>(result.Result);
+        Assert.Contains("from Submitted to Shipped", badRequest.Value);
+    }
+
     private OrderServices Services() => new(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
 
     private static OrderingDomainException NotValid(string property, string message)

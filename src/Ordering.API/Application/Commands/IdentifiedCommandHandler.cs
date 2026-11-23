@@ -38,70 +38,58 @@ internal abstract class IdentifiedCommandHandler<T, R> : IRequestHandler<Identif
     /// <returns>Return value of inner command or default value if request same ID was found</returns>
     public async Task<R> Handle(IdentifiedCommand<T, R> message, CancellationToken cancellationToken)
     {
-        var alreadyExists = await _requestManager.ExistAsync(message.Id);
-        if (alreadyExists)
+        if (await _requestManager.ExistAsync(message.Id)
+            || !await _requestManager.TryCreateRequestForCommandAsync<T>(message.Id))
         {
             return CreateResultForDuplicateRequest();
         }
-        else
+
+        var command = message.Command;
+        var commandName = command.GetGenericTypeName();
+        var idProperty = string.Empty;
+        var commandId = string.Empty;
+
+        switch (command)
         {
-            await _requestManager.CreateRequestForCommandAsync<T>(message.Id);
-            try
-            {
-                var command = message.Command;
-                var commandName = command.GetGenericTypeName();
-                var idProperty = string.Empty;
-                var commandId = string.Empty;
+            case CreateOrderCommand createOrderCommand:
+                idProperty = nameof(createOrderCommand.UserId);
+                commandId = createOrderCommand.UserId;
+                break;
 
-                switch (command)
-                {
-                    case CreateOrderCommand createOrderCommand:
-                        idProperty = nameof(createOrderCommand.UserId);
-                        commandId = createOrderCommand.UserId;
-                        break;
+            case CancelOrderCommand cancelOrderCommand:
+                idProperty = nameof(cancelOrderCommand.OrderNumber);
+                commandId = $"{cancelOrderCommand.OrderNumber}";
+                break;
 
-                    case CancelOrderCommand cancelOrderCommand:
-                        idProperty = nameof(cancelOrderCommand.OrderNumber);
-                        commandId = $"{cancelOrderCommand.OrderNumber}";
-                        break;
+            case ShipOrderCommand shipOrderCommand:
+                idProperty = nameof(shipOrderCommand.OrderNumber);
+                commandId = $"{shipOrderCommand.OrderNumber}";
+                break;
 
-                    case ShipOrderCommand shipOrderCommand:
-                        idProperty = nameof(shipOrderCommand.OrderNumber);
-                        commandId = $"{shipOrderCommand.OrderNumber}";
-                        break;
-
-                    default:
-                        idProperty = "Id?";
-                        commandId = "n/a";
-                        break;
-                }
-
-                _logger.LogInformation(
-                    "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-                    commandName,
-                    idProperty,
-                    commandId,
-                    command);
-
-                // Send the embedded business command to mediator so it runs its related CommandHandler 
-                var result = await _mediator.Send(command, cancellationToken);
-
-                _logger.LogInformation(
-                    "Command result: {@Result} - {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-                    result,
-                    commandName,
-                    idProperty,
-                    commandId,
-                    command);
-
-                return result;
-            }
-            // A command that is not valid is the caller's mistake, not a failure to run: it is thrown, so the request
-            // is not recorded (the transaction is rolled back) and the caller is told what is wrong
-            catch (Exception ex) when (ex is not OrderingDomainException { InnerException: ValidationException })
-            {
-                return default;
-            }
+            default:
+                idProperty = "Id?";
+                commandId = "n/a";
+                break;
         }
+
+        _logger.LogInformation(
+            "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
+            commandName,
+            idProperty,
+            commandId,
+            command);
+
+        // Send the embedded business command to mediator so it runs its related CommandHandler 
+        var result = await _mediator.Send(command, cancellationToken);
+
+        _logger.LogInformation(
+            "Command result: {@Result} - {CommandName} - {IdProperty}: {CommandId} ({@Command})",
+            result,
+            commandName,
+            idProperty,
+            commandId,
+            command);
+
+        return result;
     }
 }

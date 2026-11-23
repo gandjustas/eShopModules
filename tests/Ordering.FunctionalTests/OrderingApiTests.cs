@@ -8,7 +8,9 @@ using Asp.Versioning.Http;
 using eShop.Ordering.API.Application.Commands;
 using eShop.Ordering.API.Application.Models;
 using eShop.Ordering.API.Application.Queries;
+using eShop.Ordering.Infrastructure.Idempotency;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 
 namespace eShop.Ordering.FunctionalTests;
 
@@ -199,6 +201,49 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     }
 
     [Fact]
+    public async Task ShippingAnOrderThatCannotBeShippedIsABadRequestAndLeavesNothing()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+
+        // A submitted order has not been paid, so it cannot be shipped
+        var requestId = Guid.NewGuid();
+        var response = await PutOrderCommandAsync("api/orders/ship", orderNumber, requestId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("from Submitted to Shipped", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.False(await RequestWasRecordedAsync(requestId));
+        Assert.Contains(orderNumber, await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task RequestsWithOneIdAtTheSameTimeMakeOneOrder()
+    {
+        const int requests = 5;
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var requestId = Guid.NewGuid();
+        var request = ValidOrderRequest() with { UserId = Guid.NewGuid().ToString() };
+        var go = new TaskCompletionSource();
+
+        var posts = Enumerable.Range(0, requests)
+            .Select(_ => Task.Run(async () =>
+            {
+                await go.Task;
+                return await PostOrderAsync(request, requestId);
+            }))
+            .ToList();
+        go.SetResult();
+        var responses = await Task.WhenAll(posts);
+
+        // The ones that lost are told the same as a repeated request is: it is done
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+    }
+
+    [Fact]
     public async Task ConcurrentFirstOrdersOfANewBuyerAreAllCreatedWithASingleBuyer()
     {
         const int orders = 8;
@@ -315,6 +360,19 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
         => new("1", "TestUser", "Redmond", "15703 NE 61st Ct", "WA", "U.S.", "98052", "XXXXXXXXXXXX0005", "Test User",
             DateTime.UtcNow.AddYears(1), "123", 1, null,
             [item ?? new BasketItem { Id = "1", ProductId = 12, ProductName = "Test", UnitPrice = 10, OldUnitPrice = 9, Quantity = 1 }]);
+
+    private Task<HttpResponseMessage> PutOrderCommandAsync(string url, int orderNumber, Guid requestId)
+        => _httpClient.PutAsync(url, new StringContent(JsonSerializer.Serialize(new { orderNumber }), UTF8Encoding.UTF8, "application/json")
+        {
+            Headers = { { "x-requestid", requestId.ToString() } }
+        }, TestContext.Current.CancellationToken);
+
+    private async Task<bool> RequestWasRecordedAsync(Guid requestId)
+    {
+        using var scope = _webApplicationFactory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        return await context.Set<ClientRequest>().AnyAsync(request => request.Id == requestId, TestContext.Current.CancellationToken);
+    }
 
     private Task<HttpResponseMessage> PostOrderAsync(CreateOrderRequest request, Guid requestId)
         => _httpClient.PostAsync("api/orders", new StringContent(JsonSerializer.Serialize(request), UTF8Encoding.UTF8, "application/json")

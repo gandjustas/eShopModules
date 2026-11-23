@@ -43,9 +43,9 @@ internal static class OrdersApi
         {
             commandResult = await services.Mediator.Send(requestCancelOrder);
         }
-        catch (OrderingDomainException ex) when (ex.InnerException is ValidationException validation)
+        catch (OrderingDomainException ex)
         {
-            return TypedResults.BadRequest(Describe(validation));
+            return TypedResults.BadRequest(Describe(ex));
         }
 
         if (!commandResult)
@@ -80,9 +80,9 @@ internal static class OrdersApi
         {
             commandResult = await services.Mediator.Send(requestShipOrder);
         }
-        catch (OrderingDomainException ex) when (ex.InnerException is ValidationException validation)
+        catch (OrderingDomainException ex)
         {
-            return TypedResults.BadRequest(Describe(validation));
+            return TypedResults.BadRequest(Describe(ex));
         }
 
         if (!commandResult)
@@ -93,9 +93,11 @@ internal static class OrdersApi
         return TypedResults.Ok();
     }
 
-    // What is wrong with a command, one error to a line
-    private static string Describe(ValidationException validation)
-        => string.Join(Environment.NewLine, validation.Errors.Select(error => error.ErrorMessage));
+    // What is wrong with a command: the errors of the validation one to a line, or what the order does not allow
+    private static string Describe(OrderingDomainException exception)
+        => exception.InnerException is ValidationException validation
+            ? string.Join(Environment.NewLine, validation.Errors.Select(error => error.ErrorMessage))
+            : exception.Message;
 
     public static async Task<Results<Ok<Order>, NotFound>> GetOrderAsync(int orderId, [AsParameters] OrderServices services)
     {
@@ -177,10 +179,10 @@ internal static class OrdersApi
             {
                 result = await services.Mediator.Send(requestCreateOrder);
             }
-            catch (OrderingDomainException ex) when (ex.InnerException is ValidationException validation)
+            catch (OrderingDomainException ex)
             {
                 services.Logger.LogWarning("CreateOrderCommand is not valid - RequestId: {RequestId}", requestId);
-                return TypedResults.BadRequest(Describe(validation));
+                return TypedResults.BadRequest(Describe(ex));
             }
 
             if (!result)
