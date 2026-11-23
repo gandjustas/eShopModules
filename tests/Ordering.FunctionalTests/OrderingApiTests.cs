@@ -112,7 +112,7 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     public async Task GetStoredOrdersWithOrderId()
     {
         // Act
-        var response = await _httpClient.GetAsync("api/orders/1", TestContext.Current.CancellationToken);
+        var response = await _httpClient.GetAsync("api/orders/999999", TestContext.Current.CancellationToken);
         var responseStatus = response.StatusCode;
 
         // Assert
@@ -159,6 +159,28 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Orders_after_the_grace_period_are_the_submitted_ones_that_have_waited_long_enough()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+
+        var item = new BasketItem { Id = "1", ProductId = 12, ProductName = "Test", UnitPrice = 10, OldUnitPrice = 9, Quantity = 1 };
+        var request = new CreateOrderRequest("1", "TestUser", "Redmond", "15703 NE 61st Ct", "WA", "U.S.", "98052", "XXXXXXXXXXXX0005", "Test User", DateTime.UtcNow.AddYears(1), "123", 1, null, new List<BasketItem> { item });
+        var content = new StringContent(JsonSerializer.Serialize(request), UTF8Encoding.UTF8, "application/json")
+        {
+            Headers = { { "x-requestid", Guid.NewGuid().ToString() } }
+        };
+        var response = await _httpClient.PostAsync("api/orders", content, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var after = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var created = Assert.Single(after.Except(before));
+
+        // A new order has not waited an hour yet
+        Assert.DoesNotContain(created, await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.FromHours(1)));
     }
 
     [Fact]

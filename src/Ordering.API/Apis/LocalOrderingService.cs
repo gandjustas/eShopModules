@@ -1,4 +1,4 @@
-using eShop.Contracts.Ordering;
+﻿using eShop.Contracts.Ordering;
 using Contract = eShop.Contracts.Ordering;
 
 namespace eShop.Ordering.API.Apis;
@@ -31,5 +31,16 @@ internal sealed class LocalOrderingService(IServiceScopeFactory scopes) : IOrder
                 UnitPrice = item.UnitPrice,
                 Quantity = item.Quantity,
             })]), services);
+    }
+
+    public async Task<IReadOnlyList<int>> GetOrdersAfterGracePeriodAsync(TimeSpan gracePeriod)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var until = DateTime.UtcNow - gracePeriod;
+        return await context.Orders
+            .Where(order => order.OrderStatus == OrderStatus.Submitted && order.OrderDate <= until)
+            .Select(order => order.Id)
+            .ToListAsync();
     }
 }

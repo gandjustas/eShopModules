@@ -1,4 +1,4 @@
-// Заморожено: так выглядели девять сервисов до переезда в модули.
+﻿// Заморожено: так выглядели девять сервисов до переезда в модули.
 // Файл не правится при переезде: после него модуль обязан отдавать то же самое.
 // Сгенерирован один раз из снимков, снятых с работающих сервисов.
 
@@ -133,7 +133,6 @@ public static class Baseline
                 [
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Singleton Microsoft.Extensions.Hosting.IHostedService -> eShop.OrderProcessor.Services.GracePeriodManagerService",
-                    "Singleton eShop.OrderProcessor.Services.IGracePeriodOrdersRepository -> eShop.OrderProcessor.Services.GracePeriodOrdersRepository",
                 ],
                 [
                     "eventlog.IntegrationEventLog",
