@@ -60,8 +60,6 @@ public static class Baseline
                     "PUT /api/catalog/items/{id:int}",
                 ],
                 [
-                    "OrderStatusChangedToAwaitingValidationIntegrationEvent",
-                    "OrderStatusChangedToPaidIntegrationEvent",
                 ],
                 [
                     "factory x2",
@@ -70,8 +68,6 @@ public static class Baseline
                     "Scoped eShop.Catalog.API.Services.ICatalogAI -> eShop.Catalog.API.Services.CatalogAI",
                     "Scoped eShop.ServiceDefaults.IModuleSeeder -> eShop.Catalog.API.Infrastructure.CatalogSeed",
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
-                    "Transient [eShop.Catalog.API.IntegrationEvents.Events.OrderStatusChangedToAwaitingValidationIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Catalog.API.IntegrationEvents.EventHandling.OrderStatusChangedToAwaitingValidationIntegrationEventHandler",
-                    "Transient [eShop.Catalog.API.IntegrationEvents.Events.OrderStatusChangedToPaidIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Catalog.API.IntegrationEvents.EventHandling.OrderStatusChangedToPaidIntegrationEventHandler",
                     "Transient eShop.Catalog.API.IntegrationEvents.ICatalogIntegrationEventService -> eShop.Catalog.API.IntegrationEvents.CatalogIntegrationEventService",
                 ],
                 [
@@ -149,11 +145,6 @@ public static class Baseline
                     "PUT /api/orders/ship",
                 ],
                 [
-                    "GracePeriodConfirmedIntegrationEvent",
-                    "OrderPaymentFailedIntegrationEvent",
-                    "OrderPaymentSucceededIntegrationEvent",
-                    "OrderStockConfirmedIntegrationEvent",
-                    "OrderStockRejectedIntegrationEvent",
                 ],
                 [
                     "factory x2",
@@ -168,11 +159,6 @@ public static class Baseline
                     "Scoped eShop.Ordering.API.Application.Validations.ShipOrderCommandValidator -> eShop.Ordering.API.Application.Validations.ShipOrderCommandValidator",
                     "Scoped eShop.ServiceDefaults.IModuleSeeder -> eShop.Ordering.API.Infrastructure.OrderingSeed",
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
-                    "Transient [eShop.Ordering.API.Application.IntegrationEvents.Events.GracePeriodConfirmedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Ordering.API.Application.IntegrationEvents.EventHandling.GracePeriodConfirmedIntegrationEventHandler",
-                    "Transient [eShop.Ordering.API.Application.IntegrationEvents.Events.OrderPaymentFailedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Ordering.API.Application.IntegrationEvents.EventHandling.OrderPaymentFailedIntegrationEventHandler",
-                    "Transient [eShop.Ordering.API.Application.IntegrationEvents.Events.OrderPaymentSucceededIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Ordering.API.Application.IntegrationEvents.EventHandling.OrderPaymentSucceededIntegrationEventHandler",
-                    "Transient [eShop.Ordering.API.Application.IntegrationEvents.Events.OrderStockConfirmedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Ordering.API.Application.IntegrationEvents.EventHandling.OrderStockConfirmedIntegrationEventHandler",
-                    "Transient [eShop.Ordering.API.Application.IntegrationEvents.Events.OrderStockRejectedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.Ordering.API.Application.IntegrationEvents.EventHandling.OrderStockRejectedIntegrationEventHandler",
                     "Transient eShop.Ordering.API.Application.IntegrationEvents.IOrderingIntegrationEventService -> eShop.Ordering.API.Application.IntegrationEvents.OrderingIntegrationEventService",
                     "Transient eShop.Ordering.API.Infrastructure.Services.IIdentityService -> eShop.Ordering.API.Infrastructure.Services.IdentityService",
                 ],
@@ -188,14 +174,12 @@ public static class Baseline
             ["PaymentProcessor"] = new(
                 [],
                 [
-                    "OrderStatusChangedToStockConfirmedIntegrationEvent",
                 ],
                 [
                     "factory x1",
                 ],
                 [
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
-                    "Transient [eShop.PaymentProcessor.IntegrationEvents.Events.OrderStatusChangedToStockConfirmedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.PaymentProcessor.IntegrationEvents.EventHandling.OrderStatusChangedToStockConfirmedIntegrationEventHandler",
                 ],
                 [
                     "eventlog.IntegrationEventLog",
@@ -232,11 +216,9 @@ public static class Baseline
                     "POST /user/orders",
                 ],
                 [
-                    "OrderStatusChangedToAwaitingValidationIntegrationEvent",
                     "OrderStatusChangedToCancelledIntegrationEvent",
                     "OrderStatusChangedToPaidIntegrationEvent",
                     "OrderStatusChangedToShippedIntegrationEvent",
-                    "OrderStatusChangedToStockConfirmedIntegrationEvent",
                     "OrderStatusChangedToSubmittedIntegrationEvent",
                 ],
                 [
@@ -250,11 +232,9 @@ public static class Baseline
                     "Scoped eShop.WebApp.Services.OrderingService -> eShop.WebApp.Services.OrderingService",
                     "Singleton eShop.WebApp.Services.OrderStatusNotificationService -> eShop.WebApp.Services.OrderStatusNotificationService",
                     "Singleton eShop.WebAppComponents.Services.IProductImageUrlProvider -> eShop.WebApp.Services.ProductImageUrlProvider",
-                    "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToAwaitingValidationIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToAwaitingValidationIntegrationEventHandler",
                     "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToCancelledIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToCancelledIntegrationEventHandler",
                     "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToPaidIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToPaidIntegrationEventHandler",
                     "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToShippedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToShippedIntegrationEventHandler",
-                    "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToStockConfirmedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToStockConfirmedIntegrationEventHandler",
                     "Transient [eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToSubmittedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> eShop.WebApp.Services.OrderStatus.IntegrationEvents.OrderStatusChangedToSubmittedIntegrationEventHandler",
                 ],
                 [

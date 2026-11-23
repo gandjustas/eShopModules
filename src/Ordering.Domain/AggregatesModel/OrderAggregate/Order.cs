@@ -90,33 +90,10 @@ public class Order
         PaymentId = paymentId;
     }
     
-    // The status changes that depend on where the order is answer whether they changed it
-    public bool SetAwaitingValidationStatus()
-    {
-        if (OrderStatus != OrderStatus.Submitted)
-        {
-            return false;
-        }
-
-        OrderStatus = OrderStatus.AwaitingValidation;
-        return true;
-    }
-
-    public bool SetStockConfirmedStatus()
-    {
-        if (OrderStatus != OrderStatus.AwaitingValidation)
-        {
-            return false;
-        }
-
-        OrderStatus = OrderStatus.StockConfirmed;
-        Description = "All the items were confirmed with available stock.";
-        return true;
-    }
-
+    // The orders that waited for the stock in the time before the payment was one step can still be paid
     public bool SetPaidStatus()
     {
-        if (OrderStatus != OrderStatus.StockConfirmed)
+        if (OrderStatus is not (OrderStatus.Submitted or OrderStatus.AwaitingValidation or OrderStatus.StockConfirmed))
         {
             return false;
         }
@@ -147,21 +124,6 @@ public class Order
 
         OrderStatus = OrderStatus.Cancelled;
         Description = "The order was cancelled.";
-    }
-
-    public void SetCancelledStatusWhenStockIsRejected(IEnumerable<int> orderStockRejectedItems)
-    {
-        if (OrderStatus == OrderStatus.AwaitingValidation)
-        {
-            OrderStatus = OrderStatus.Cancelled;
-
-            var itemsStockRejectedProductNames = OrderItems
-                .Where(c => orderStockRejectedItems.Contains(c.ProductId))
-                .Select(c => c.ProductName);
-
-            var itemsStockRejectedDescription = string.Join(", ", itemsStockRejectedProductNames);
-            Description = $"The product items don't have stock: ({itemsStockRejectedDescription}).";
-        }
     }
 
     private void StatusChangeException(OrderStatus orderStatusToChange)

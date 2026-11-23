@@ -5,6 +5,7 @@ using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Dotnet;
 using eShop.Tests.Shared;
 
+using eShop.Contracts.Payment;
 using eShop.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
 using FusionModules.Testing;
@@ -20,10 +21,13 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<webapp::Pr
 
     public IResourceBuilder<PostgresServerResource> Postgres { get; private set; }
 
+    /// <summary>The payment of the tests: it goes through unless a test says it does not.</summary>
+    public PaymentGate Payment { get; } = new();
+
     private string _postgresConnectionString;
 
     public OrderingApiFixture()
-        : base(["Ordering.API"])
+        : base(["Ordering.API", "Catalog.API"])
     {
         var options = new DistributedApplicationOptions { AssemblyName = typeof(OrderingApiFixture).Assembly.FullName, DisableDashboard = true };
         var appBuilder = DistributedApplication.CreateBuilder(options);
@@ -60,6 +64,7 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<webapp::Pr
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IStartupFilter>(new AutoAuthorizeStartupFilter());
+            services.AddSingleton<IPaymentService>(Payment);
             // Политика Bearer проверяла бы токен схемой JwtBearer; тесту хватает пользователя, которого ставит middleware
             services.PostConfigure<AuthorizationOptions>(options =>
                 options.AddPolicy(AuthenticationExtensions.BearerPolicy, policy => policy.RequireAuthenticatedUser()));
@@ -85,6 +90,13 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<webapp::Pr
     {
         await _app.StartAsync();
         _postgresConnectionString = await Postgres.Resource.GetConnectionStringAsync();
+    }
+
+    public sealed class PaymentGate : IPaymentService
+    {
+        public bool Succeeds { get; set; } = true;
+
+        public Task<bool> PayAsync(int orderId) => Task.FromResult(Succeeds);
     }
 
     private class AutoAuthorizeStartupFilter : IStartupFilter

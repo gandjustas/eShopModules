@@ -10,9 +10,6 @@ internal sealed class Module : ModuleBase
 {
     protected override void ConfigureServices(IHostApplicationBuilder builder)
     {
-        builder.AddRabbitMqEventBus("eventbus")
-               .ConfigureJsonOptions(options => options.TypeInfoResolverChain.Add(IntegrationEventContext.Default));
-
         builder.Services.AddOptions<BackgroundTaskOptions>()
             .BindConfiguration(nameof(BackgroundTaskOptions));
 

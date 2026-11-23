@@ -43,6 +43,13 @@ var webApp = builder.AddDotnetProject("webapp", "../WebApp", o => o.LaunchProfil
 
 redis.WithParentRelationship(webApp);
 
+// For test use only: the orders of the Playwright tests are paid at once, not after the grace period
+if (ShouldUseHttpForEndpoints())
+{
+    webApp.WithEnvironment("BackgroundTaskOptions__GracePeriodTime", "0")
+          .WithEnvironment("BackgroundTaskOptions__CheckUpdateTime", "1");
+}
+
 var webAppEndpoint = webApp.GetEndpoint(launchProfileName);
 
 // Identity, сервисы и сама витрина живут по одному адресу

@@ -9,7 +9,6 @@ global using eShop.EventBus.Extensions;
 global using eShop.IntegrationEventLogEF.Services;
 global using eShop.Ordering.API.Application.Commands;
 global using eShop.Ordering.API.Application.IntegrationEvents;
-global using eShop.Ordering.API.Application.IntegrationEvents.EventHandling;
 global using eShop.Ordering.API.Application.IntegrationEvents.Events;
 global using eShop.Ordering.API.Application.Models;
 global using eShop.Ordering.API.Application.Queries;
