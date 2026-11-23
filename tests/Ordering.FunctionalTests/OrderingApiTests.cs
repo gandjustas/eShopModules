@@ -594,6 +594,64 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     }
 
     [Fact]
+    public async Task TheOrdersOfTheOldStatusesAreSubmittedAndTheirStockIsTaken()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+        var cancel = TestContext.Current.CancellationToken;
+
+        using var scope = _webApplicationFactory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var item = await context.Database
+            .SqlQuery<int>($"SELECT \"ProductId\" AS \"Value\" FROM ordering.\"orderItems\" WHERE \"OrderId\" = {orderNumber} ORDER BY \"ProductId\" LIMIT 1")
+            .SingleAsync(cancel);
+        var units = await context.Database
+            .SqlQuery<int>($"SELECT SUM(\"Units\")::int AS \"Value\" FROM ordering.\"orderItems\" WHERE \"OrderId\" = {orderNumber} AND \"ProductId\" = {item}")
+            .SingleAsync(cancel);
+
+        var original = await StockAsync(context, item);
+
+        // An order that was paid by the old flow waited as AwaitingValidation, another as StockConfirmed: the stock of the product
+        // is enough for the first and is less than the order holds for the second
+        await context.Database.ExecuteSqlAsync($"UPDATE ordering.orders SET \"OrderStatus\" = 'AwaitingValidation' WHERE \"Id\" = {orderNumber}", cancel);
+        await context.Database.ExecuteSqlAsync($"UPDATE catalog.\"Catalog\" SET \"AvailableStock\" = {units + 5} WHERE \"Id\" = {item}", cancel);
+        await RunLegacyStatusMigrationAsync(context);
+        Assert.Equal(5, await StockAsync(context, item));
+        Assert.Equal("Submitted", await StatusAsync(context, orderNumber));
+
+        await context.Database.ExecuteSqlAsync($"UPDATE ordering.orders SET \"OrderStatus\" = 'StockConfirmed' WHERE \"Id\" = {orderNumber}", cancel);
+        await context.Database.ExecuteSqlAsync($"UPDATE catalog.\"Catalog\" SET \"AvailableStock\" = 0 WHERE \"Id\" = {item}", cancel);
+        await RunLegacyStatusMigrationAsync(context);
+        Assert.Equal(0, await StockAsync(context, item));
+        Assert.Equal("Submitted", await StatusAsync(context, orderNumber));
+
+        // What is submitted already is left as it is
+        await RunLegacyStatusMigrationAsync(context);
+        Assert.Equal(0, await StockAsync(context, item));
+
+        // The other tests take the stock of the same product
+        await context.Database.ExecuteSqlAsync($"UPDATE catalog.\"Catalog\" SET \"AvailableStock\" = {original} WHERE \"Id\" = {item}", cancel);
+        await context.Database.ExecuteSqlAsync($"UPDATE ordering.orders SET \"OrderStatus\" = 'Cancelled' WHERE \"Id\" = {orderNumber}", cancel);
+    }
+
+    private static async Task RunLegacyStatusMigrationAsync(DbContext context)
+    {
+        var migration = new webapp::eShop.WebApp.Data.Migrations._20261123181431_RemoveLegacyOrderStatuses();
+        foreach (var operation in migration.UpOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>())
+        {
+            await context.Database.ExecuteSqlRawAsync(operation.Sql, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static Task<int> StockAsync(DbContext context, int product)
+        => context.Database.SqlQuery<int>($"SELECT \"AvailableStock\" AS \"Value\" FROM catalog.\"Catalog\" WHERE \"Id\" = {product}").SingleAsync(TestContext.Current.CancellationToken);
+
+    private static Task<string> StatusAsync(DbContext context, int orderNumber)
+        => context.Database.SqlQuery<string>($"SELECT \"OrderStatus\" AS \"Value\" FROM ordering.orders WHERE \"Id\" = {orderNumber}").SingleAsync(TestContext.Current.CancellationToken);
+
+    [Fact]
     public async Task OnlyTheLastFourDigitsOfTheCardAreKept()
     {
         var user = Guid.NewGuid().ToString();
