@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 public class OrderCommandsTest
 {
     private readonly IOrderRepository _orders = Substitute.For<IOrderRepository>();
+    private readonly IBuyerRepository _buyers = Substitute.For<IBuyerRepository>();
     private readonly IRequestManager _requests = Substitute.For<IRequestManager>();
     private readonly IOrderingIntegrationEventService _integrationEvents = Substitute.For<IOrderingIntegrationEventService>();
     private readonly OrderCommands _commands;
@@ -24,8 +25,8 @@ public class OrderCommandsTest
         var provider = services.BuildServiceProvider();
 
         // The tests below end before the transaction would be opened
-        var unitOfWork = new OrderingUnitOfWork(Substitute.For<DbContext>(), Substitute.For<IMediator>());
-        _commands = new OrderCommands(unitOfWork, _orders, _requests, _integrationEvents, provider, Substitute.For<ILogger<OrderCommands>>());
+        var unitOfWork = new OrderingUnitOfWork(Substitute.For<DbContext>());
+        _commands = new OrderCommands(unitOfWork, _orders, _buyers, _requests, _integrationEvents, provider, Substitute.For<ILogger<OrderCommands>>());
     }
 
     [TestMethod]
@@ -44,6 +45,7 @@ public class OrderCommandsTest
         await _requests.DidNotReceiveWithAnyArgs().ExistAsync(default);
         await _requests.DidNotReceiveWithAnyArgs().TryCreateRequestForCommandAsync<CreateOrderCommand>(default);
         _orders.DidNotReceiveWithAnyArgs().Add(default);
+        _buyers.DidNotReceiveWithAnyArgs().Add(default);
         await _integrationEvents.DidNotReceiveWithAnyArgs().AddAndSaveEventAsync(default);
     }
 

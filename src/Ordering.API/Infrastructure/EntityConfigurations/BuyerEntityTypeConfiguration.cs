@@ -12,8 +12,6 @@ class BuyerEntityTypeConfiguration
     {
         buyerConfiguration.ToTable("buyers", Schema.Ordering);
 
-        buyerConfiguration.Ignore(b => b.DomainEvents);
-
         buyerConfiguration.Property(b => b.Id)
             .UseHiLo("buyerseq", Schema.Ordering);
 
