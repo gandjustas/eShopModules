@@ -2,17 +2,14 @@
 
 using eShop.Ordering.API.Application.IntegrationEvents;
 using eShop.Ordering.API.Application.Validations;
-using eShop.Ordering.Infrastructure;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
-using eShop.Ordering.Domain.AggregatesModel.OrderAggregate;
 using Microsoft.Extensions.DependencyInjection;
 
 [TestClass]
 public class OrderCommandsTest
 {
-    private readonly IOrderRepository _orders = Substitute.For<IOrderRepository>();
-    private readonly IBuyerRepository _buyers = Substitute.For<IBuyerRepository>();
+    private readonly DbContext _context = Substitute.For<DbContext>();
     private readonly IRequestManager _requests = Substitute.For<IRequestManager>();
     private readonly IOrderingIntegrationEventService _integrationEvents = Substitute.For<IOrderingIntegrationEventService>();
     private readonly OrderCommands _commands;
@@ -24,9 +21,8 @@ public class OrderCommandsTest
         services.AddValidatorsFromAssemblyContaining<CancelOrderCommandValidator>(includeInternalTypes: true);
         var provider = services.BuildServiceProvider();
 
-        // The tests below end before the transaction would be opened
-        var unitOfWork = new OrderingUnitOfWork(Substitute.For<DbContext>());
-        _commands = new OrderCommands(unitOfWork, _orders, _buyers, _requests, _integrationEvents, provider, Substitute.For<ILogger<OrderCommands>>());
+        // The tests below end before the transaction would be opened: the context is not touched
+        _commands = new OrderCommands(_context, _requests, _integrationEvents, provider, Substitute.For<ILogger<OrderCommands>>());
     }
 
     [TestMethod]
@@ -44,8 +40,7 @@ public class OrderCommandsTest
         Assert.Contains(nameof(CreateOrderCommand.CardExpiration), invalid);
         await _requests.DidNotReceiveWithAnyArgs().ExistAsync(default);
         await _requests.DidNotReceiveWithAnyArgs().TryCreateRequestForCommandAsync<CreateOrderCommand>(default);
-        _orders.DidNotReceiveWithAnyArgs().Add(default);
-        _buyers.DidNotReceiveWithAnyArgs().Add(default);
+        Assert.IsEmpty(_context.ReceivedCalls());
         await _integrationEvents.DidNotReceiveWithAnyArgs().AddAndSaveEventAsync(default);
     }
 
@@ -56,7 +51,7 @@ public class OrderCommandsTest
 
         Assert.IsInstanceOfType<ValidationException>(exception.InnerException);
         await _requests.DidNotReceiveWithAnyArgs().ExistAsync(default);
-        await _orders.DidNotReceiveWithAnyArgs().GetAsync(default);
+        Assert.IsEmpty(_context.ReceivedCalls());
     }
 
     [TestMethod]
@@ -72,6 +67,6 @@ public class OrderCommandsTest
 
         Assert.AreEqual(25m, draft.Total);
         Assert.HasCount(2, draft.OrderItems);
-        _orders.DidNotReceiveWithAnyArgs().Add(default);
+        Assert.IsEmpty(_context.ReceivedCalls());
     }
 }

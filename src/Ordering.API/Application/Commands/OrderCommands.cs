@@ -1,3 +1,4 @@
+using System.Data;
 using Order = eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order;
 using eShop.Ordering.API.Extensions;
 
@@ -8,9 +9,7 @@ namespace eShop.Ordering.API.Application.Commands;
 /// transaction, remember the request id, change the order, commit, and only then send the events.
 /// </summary>
 internal class OrderCommands(
-    OrderingUnitOfWork unitOfWork,
-    IOrderRepository orders,
-    IBuyerRepository buyers,
+    DbContext context,
     IRequestManager requests,
     IOrderingIntegrationEventService integrationEvents,
     IServiceProvider services,
@@ -31,11 +30,13 @@ internal class OrderCommands(
                 order.AddOrderItem(item.ProductId, item.ProductName, item.UnitPrice, item.Discount, item.PictureUrl, item.Units);
             }
 
-            orders.Add(order);
+            context.Orders.Add(order);
 
             // The orders of a new buyer that arrive together would all find no buyer and all insert one
-            await buyers.LockAsync(command.UserId);
-            var buyer = await buyers.FindAsync(command.UserId);
+            await LockBuyerAsync(command.UserId);
+            var buyer = await context.Buyers
+                .Include(b => b.PaymentMethods)
+                .SingleOrDefaultAsync(b => b.IdentityGuid == command.UserId);
             var buyerExisted = buyer is not null;
             buyer ??= new Buyer(command.UserId, command.UserName);
 
@@ -49,13 +50,13 @@ internal class OrderCommands(
 
             if (!buyerExisted)
             {
-                buyers.Add(buyer);
+                context.Buyers.Add(buyer);
             }
 
             // The keys of the order, the buyer and the card are known once they are saved, and the order points at the other two
-            await unitOfWork.SaveEntitiesAsync();
+            await context.SaveChangesAsync();
             order.SetPaymentMethodVerified(buyer.Id, payment.Id);
-            await unitOfWork.SaveEntitiesAsync();
+            await context.SaveChangesAsync();
 
             await integrationEvents.AddAndSaveEventAsync(new OrderStatusChangedToSubmittedIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid));
             OrderingApiTrace.LogOrderBuyerAndPaymentValidatedOrUpdated(logger, buyer.Id, order.Id);
@@ -129,7 +130,7 @@ internal class OrderCommands(
     /// </summary>
     private async Task<bool> ChangeAsync(int orderNumber, Func<Order, bool> change, Func<Order, Buyer, IntegrationEvent> toEvent = null)
     {
-        var order = await orders.GetAsync(orderNumber);
+        var order = await context.Orders.Include(o => o.OrderItems).SingleOrDefaultAsync(o => o.Id == orderNumber);
         if (order == null)
         {
             return false;
@@ -138,11 +139,11 @@ internal class OrderCommands(
         if (change(order) && toEvent != null)
         {
             OrderingApiTrace.LogOrderStatusUpdated(logger, order.Id, order.OrderStatus);
-            var buyer = await buyers.FindByIdAsync(order.BuyerId.Value);
+            var buyer = await context.Buyers.Include(b => b.PaymentMethods).SingleAsync(b => b.Id == order.BuyerId.Value);
             await integrationEvents.AddAndSaveEventAsync(toEvent(order, buyer));
         }
 
-        return await unitOfWork.SaveEntitiesAsync();
+        return await SaveAsync();
     }
 
     private static List<OrderStockItem> StockOf(Order order)
@@ -184,22 +185,35 @@ internal class OrderCommands(
         }
     }
 
+    // The orders of a new buyer that arrive together would all find no buyer and all insert one: the later ones wait here
+    // for the transaction of the first. The lock goes away with the commit or the rollback
+    private Task LockBuyerAsync(string identity)
+        => context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({identity}, 0))");
+
+    private async Task<bool> SaveAsync()
+    {
+        await context.SaveChangesAsync();
+        return true;
+    }
+
     // The transaction of the caller, when there is one, is the one that counts
     private async Task<bool> InTransactionAsync(Func<Task<bool>> work)
     {
-        if (unitOfWork.HasActiveTransaction)
+        if (context.Database.CurrentTransaction != null)
         {
             return await work();
         }
 
         var result = false;
-        var strategy = unitOfWork.Context.Database.CreateExecutionStrategy();
+        var strategy = context.Database.CreateExecutionStrategy();
 
         await strategy.ExecuteAsync(async () =>
         {
-            await using var transaction = await unitOfWork.BeginTransactionAsync();
+            // A transaction that is disposed without the commit is rolled back
+            await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
             result = await work();
-            await unitOfWork.CommitTransactionAsync(transaction);
+            await context.SaveChangesAsync();
+            await transaction.CommitAsync();
 
             await integrationEvents.PublishEventsThroughEventBusAsync(transaction.TransactionId);
         });
