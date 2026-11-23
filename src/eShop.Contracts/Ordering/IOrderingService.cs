@@ -7,12 +7,15 @@ public interface IOrderingService
     Task<OrderRecord[]> GetOrdersAsync(string buyerId);
     Task CreateOrderAsync(CreateOrderRequest request, Guid requestId);
 
-    /// <summary>The numbers of the submitted orders that have waited for the grace period or longer.</summary>
+    /// <summary>
+    /// The numbers of the orders to fulfil: the submitted ones that have waited for the grace period or longer, and the ones whose
+    /// payment was started and has not been recorded for too long (the gateway did not answer, or the host stopped).
+    /// </summary>
     Task<IReadOnlyList<int>> GetOrdersAfterGracePeriodAsync(TimeSpan gracePeriod);
 
     /// <summary>
     /// Pays a submitted order: it becomes paid, or cancelled with its stock given back when the payment fails.
-    /// Answers false when there is nothing to do, the order is not there or is not submitted any more.
+    /// Answers false when there is nothing to do: the order is not there, is not submitted any more, or is being paid by another.
     /// </summary>
     Task<bool> StartFulfilmentAsync(int orderId);
 }

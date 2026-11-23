@@ -10,5 +10,8 @@ public enum OrderStatus
     StockConfirmed = 3,
     Paid = 4,
     Shipped = 5,
-    Cancelled = 6
+    Cancelled = 6,
+
+    /// <summary>The payment is under way, asked of the gateway and not recorded yet.</summary>
+    PaymentPending = 7
 }

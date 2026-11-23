@@ -16,7 +16,7 @@ public class PaymentProcessorTests
         options.CurrentValue.Returns(new PaymentOptions { PaymentSucceeded = paymentSucceeded });
         var payments = new PaymentService(options, NullLogger<PaymentService>.Instance);
 
-        var paid = await payments.PayAsync(42);
+        var paid = await payments.PayAsync(42, "order-42");
 
         Assert.AreEqual(paymentSucceeded, paid);
     }

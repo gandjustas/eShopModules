@@ -29,6 +29,9 @@ public class Order
 
     public int? PaymentId { get; private set; }
 
+    /// <summary>When the payment was started, while the order is PaymentPending.</summary>
+    public DateTime? PaymentStartedAt { get; private set; }
+
     protected Order()
     {
         _orderItems = new List<OrderItem>();
@@ -75,10 +78,27 @@ public class Order
         PaymentId = paymentId;
     }
     
-    // The orders that waited for the stock in the time before the payment was one step can still be paid
+    /// <summary>
+    /// Takes the order to be paid: a submitted order, or one whose payment was started more than the lease ago and was never
+    /// recorded. Answers false when the order is not to be paid, or is being paid and the lease has not ended.
+    /// </summary>
+    public bool StartPayment(DateTime now, TimeSpan lease)
+    {
+        var leaseEnded = OrderStatus == OrderStatus.PaymentPending && PaymentStartedAt <= now - lease;
+        if (OrderStatus != OrderStatus.Submitted && !leaseEnded)
+        {
+            return false;
+        }
+
+        OrderStatus = OrderStatus.PaymentPending;
+        PaymentStartedAt = now;
+        return true;
+    }
+
+    /// <summary>Records the payment. Answers false when the order was not waiting for it.</summary>
     public bool SetPaidStatus()
     {
-        if (OrderStatus is not (OrderStatus.Submitted or OrderStatus.AwaitingValidation or OrderStatus.StockConfirmed))
+        if (OrderStatus != OrderStatus.PaymentPending)
         {
             return false;
         }

@@ -7,10 +7,10 @@ namespace eShop.PaymentProcessor;
 // Instead of a real payment we just take the setting to simulate the payment: it can be successful or it can fail
 internal sealed class PaymentService(IOptionsMonitor<PaymentOptions> options, ILogger<PaymentService> logger) : IPaymentService
 {
-    public Task<bool> PayAsync(int orderId)
+    public Task<bool> PayAsync(int orderId, string idempotencyKey)
     {
         var succeeded = options.CurrentValue.PaymentSucceeded;
-        logger.LogInformation("The payment of the order {OrderId} {Result}", orderId, succeeded ? "succeeded" : "failed");
+        logger.LogInformation("The payment of the order {OrderId} ({Key}) {Result}", orderId, idempotencyKey, succeeded ? "succeeded" : "failed");
         return Task.FromResult(succeeded);
     }
 }

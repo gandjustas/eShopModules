@@ -46,21 +46,49 @@ public sealed class OrderingApiFixture : ShopApiFixture
 
         public bool Succeeds { get; set; } = true;
 
+        /// <summary>The gateway does not answer: the payment throws.</summary>
+        public bool Throws { get; set; }
+
         /// <summary>How long the payment takes: with time to spare, orders that are paid together meet in it.</summary>
         public TimeSpan Delay { get; set; } = TimeSpan.Zero;
+
+        /// <summary>A payment that is held until the test lets it go.</summary>
+        public Task Hold { get; set; }
+
+        /// <summary>Released when a payment is asked for: a test waits on it to know the payment is under way.</summary>
+        public SemaphoreSlim Asked { get; } = new(0);
+
+        /// <summary>Forgets the payments that were asked for before: a test that waits for the next one starts here.</summary>
+        public void ForgetWhatWasAsked()
+        {
+            while (Asked.Wait(0))
+            {
+            }
+        }
 
         /// <summary>How many times the payment was asked for.</summary>
         public int Calls => Volatile.Read(ref _calls);
 
-        public async Task<bool> PayAsync(int orderId)
+        /// <summary>The keys of the payments that were asked for.</summary>
+        public ConcurrentQueue<string> Keys { get; } = new();
+
+        public async Task<bool> PayAsync(int orderId, string idempotencyKey)
         {
             Interlocked.Increment(ref _calls);
+            Keys.Enqueue(idempotencyKey);
+            Asked.Release();
+
+            if (Hold != null)
+            {
+                await Hold;
+            }
+
             if (Delay > TimeSpan.Zero)
             {
                 await Task.Delay(Delay);
             }
 
-            return Succeeds;
+            return Throws ? throw new InvalidOperationException("The gateway does not answer") : Succeeds;
         }
     }
 

@@ -2,6 +2,7 @@
 global using FluentValidation;
 global using Microsoft.AspNetCore.Mvc;
 global using Microsoft.EntityFrameworkCore;
+global using eShop.Ordering.API.Application;
 global using eShop.Ordering.API.Application.Commands;
 global using eShop.Ordering.API.Application.Queries;
 global using eShop.Ordering.API.Application.Validations;

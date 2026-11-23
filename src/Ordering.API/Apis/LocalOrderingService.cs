@@ -1,11 +1,12 @@
 ﻿using eShop.Contracts.Ordering;
+using Microsoft.Extensions.Options;
 
 namespace eShop.Ordering.API.Apis;
 
 // The orders for the storefront in the same process: the same commands that answer the HTTP API (the number of the card is
 // masked, a request id is made once) and the same query for the list, without the network.
 // A scope per call, like an HTTP request. What is wrong with an order is thrown as OrderingDomainException
-internal sealed class LocalOrderingService(IServiceScopeFactory scopes) : IOrderingService
+internal sealed class LocalOrderingService(IServiceScopeFactory scopes, IOptions<FulfilmentOptions> fulfilment) : IOrderingService
 {
     public async Task<OrderRecord[]> GetOrdersAsync(string buyerId)
     {
@@ -30,9 +31,14 @@ internal sealed class LocalOrderingService(IServiceScopeFactory scopes) : IOrder
     {
         await using var scope = scopes.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<DbContext>();
-        var until = DateTime.UtcNow - gracePeriod;
+        var now = DateTime.UtcNow;
+        var until = now - gracePeriod;
+        var leaseEnded = now - fulfilment.Value.PaymentLease;
+
+        // The ones that waited long enough, and the ones whose payment was started and never recorded
         return await context.Orders
-            .Where(order => order.OrderStatus == OrderStatus.Submitted && order.OrderDate <= until)
+            .Where(order => (order.OrderStatus == OrderStatus.Submitted && order.OrderDate <= until)
+                || (order.OrderStatus == OrderStatus.PaymentPending && order.PaymentStartedAt <= leaseEnded))
             .Select(order => order.Id)
             .ToListAsync();
     }
