@@ -32,6 +32,10 @@ public class BuyerRepository
                 .Entity;
     }
 
+    // The lock belongs to the transaction of the command and goes away with its commit or rollback
+    public Task LockAsync(string identity)
+        => _context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({identity}, 0))");
+
     public async Task<Buyer> FindAsync(string identity)
     {
         var buyer = await _context.Buyers

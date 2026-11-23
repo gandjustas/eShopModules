@@ -199,6 +199,30 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     }
 
     [Fact]
+    public async Task ConcurrentFirstOrdersOfANewBuyerAreAllCreatedWithASingleBuyer()
+    {
+        const int orders = 8;
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var buyer = Guid.NewGuid().ToString();
+        var go = new TaskCompletionSource();
+
+        // Every one of them looks for a buyer that does not exist yet
+        var posts = Enumerable.Range(0, orders)
+            .Select(_ => Task.Run(async () =>
+            {
+                await go.Task;
+                return await PostOrderAsync(ValidOrderRequest() with { UserId = buyer }, Guid.NewGuid());
+            }))
+            .ToList();
+        go.SetResult();
+        var responses = await Task.WhenAll(posts);
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Equal(before.Count + orders, (await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Count);
+    }
+
+    [Fact]
     public async Task Orders_after_the_grace_period_are_the_submitted_ones_that_have_waited_long_enough()
     {
         var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
