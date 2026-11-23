@@ -19,6 +19,10 @@
   </ItemGroup>
  
   <ItemGroup>
+    <Compile Include="..\Shared\ShopApiFixture.cs" Link="ShopApiFixture.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Ordering.API\Ordering.API.csproj" />
     <ProjectReference Include="..\..\src\WebApp\WebApp.csproj" Aliases="webapp" />
     <ProjectReference Include="..\..\src\Ordering.Domain\Ordering.Domain.csproj" />

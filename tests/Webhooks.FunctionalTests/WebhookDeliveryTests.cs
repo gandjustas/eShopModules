@@ -5,7 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace eShop.Webhooks.FunctionalTests;
 
 // The queue of the hooks on PostgreSQL: what is queued with an event, and what the worker does with it
-public sealed class WebhookDeliveryTests(WebhooksApiFixture fixture) : IClassFixture<WebhooksApiFixture>, IAsyncLifetime
+[Collection(WebhooksCollection.Name)]
+public sealed class WebhookDeliveryTests(WebhooksApiFixture fixture) : IAsyncLifetime
 {
     private CancellationToken Cancel => TestContext.Current.CancellationToken;
 
