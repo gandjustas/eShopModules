@@ -1,24 +1,5 @@
-﻿namespace eShop.Ordering.API.Application.Commands;
-
-using eShop.Ordering.API.Extensions;
-using eShop.Ordering.Domain.AggregatesModel.OrderAggregate;
-
-// Regular CommandHandler
-internal class CreateOrderDraftCommandHandler
-    : IRequestHandler<CreateOrderDraftCommand, OrderDraftDTO>
-{
-    public Task<OrderDraftDTO> Handle(CreateOrderDraftCommand message, CancellationToken cancellationToken)
-    {
-        var order = Order.NewDraft();
-        var orderItems = message.Items.Select(i => i.ToOrderItemDTO());
-        foreach (var item in orderItems)
-        {
-            order.AddOrderItem(item.ProductId, item.ProductName, item.UnitPrice, item.Discount, item.PictureUrl, item.Units);
-        }
-
-        return Task.FromResult(OrderDraftDTO.FromOrder(order));
-    }
-}
+using Order = eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order;
+namespace eShop.Ordering.API.Application.Commands;
 
 internal record OrderDraftDTO
 {
@@ -46,14 +27,9 @@ internal record OrderDraftDTO
 internal record OrderItemDTO
 {
     public int ProductId { get; init; }
-
     public string ProductName { get; init; }
-
     public decimal UnitPrice { get; init; }
-
     public decimal Discount { get; init; }
-
     public int Units { get; init; }
-
     public string PictureUrl { get; init; }
 }

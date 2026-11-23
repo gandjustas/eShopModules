@@ -8,14 +8,14 @@ using NSubstitute.ExceptionExtensions;
 [TestClass]
 public class OrdersWebApiTest
 {
-    private readonly IMediator _mediatorMock;
+    private readonly IOrderCommands _commandsMock;
     private readonly IOrderQueries _orderQueriesMock;
     private readonly IIdentityService _identityServiceMock;
     private readonly ILogger<OrderServices> _loggerMock;
 
     public OrdersWebApiTest()
     {
-        _mediatorMock = Substitute.For<IMediator>();
+        _commandsMock = Substitute.For<IOrderCommands>();
         _orderQueriesMock = Substitute.For<IOrderQueries>();
         _identityServiceMock = Substitute.For<IIdentityService>();
         _loggerMock = Substitute.For<ILogger<OrderServices>>();
@@ -25,11 +25,11 @@ public class OrdersWebApiTest
     public async Task Cancel_order_with_requestId_success()
     {
         // Arrange
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CancelOrderCommand, bool>>(), default)
+        _commandsMock.CancelOrderAsync(Arg.Any<CancelOrderCommand>(), Arg.Any<Guid>())
             .Returns(Task.FromResult(true));
 
         // Act
-        var orderServices = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+        var orderServices = new OrderServices(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
         var result = await OrdersApi.CancelOrderAsync(Guid.NewGuid(), new CancelOrderCommand(1), orderServices);
 
         // Assert
@@ -40,11 +40,11 @@ public class OrdersWebApiTest
     public async Task Cancel_order_bad_request()
     {
         // Arrange
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CancelOrderCommand, bool>>(), default)
+        _commandsMock.CancelOrderAsync(Arg.Any<CancelOrderCommand>(), Arg.Any<Guid>())
             .Returns(Task.FromResult(true));
 
         // Act
-        var orderServices = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+        var orderServices = new OrderServices(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
         var result = await OrdersApi.CancelOrderAsync(Guid.Empty, new CancelOrderCommand(1), orderServices);
 
         // Assert
@@ -55,11 +55,11 @@ public class OrdersWebApiTest
     public async Task Ship_order_with_requestId_success()
     {
         // Arrange
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<ShipOrderCommand, bool>>(), default)
+        _commandsMock.ShipOrderAsync(Arg.Any<ShipOrderCommand>(), Arg.Any<Guid>())
             .Returns(Task.FromResult(true));
 
         // Act
-        var orderServices = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+        var orderServices = new OrderServices(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
         var result = await OrdersApi.ShipOrderAsync(Guid.NewGuid(), new ShipOrderCommand(1), orderServices);
 
         // Assert
@@ -71,11 +71,11 @@ public class OrdersWebApiTest
     public async Task Ship_order_bad_request()
     {
         // Arrange
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CreateOrderCommand, bool>>(), default)
+        _commandsMock.CreateOrderAsync(Arg.Any<CreateOrderCommand>(), Arg.Any<Guid>())
             .Returns(Task.FromResult(true));
 
         // Act
-        var orderServices = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+        var orderServices = new OrderServices(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
         var result = await OrdersApi.ShipOrderAsync(Guid.Empty, new ShipOrderCommand(1), orderServices);
 
         // Assert
@@ -85,7 +85,7 @@ public class OrdersWebApiTest
     [TestMethod]
     public async Task Create_order_that_is_not_valid_is_a_bad_request_with_the_errors()
     {
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CreateOrderCommand, bool>>(), default)
+        _commandsMock.CreateOrderAsync(Arg.Any<CreateOrderCommand>(), Arg.Any<Guid>())
             .Returns<Task<bool>>(_ => throw NotValid("City", "'City' must not be empty."));
 
         var result = await OrdersApi.CreateOrderAsync(Guid.NewGuid(), FakeCreateOrderRequest(), Services());
@@ -97,7 +97,7 @@ public class OrdersWebApiTest
     [TestMethod]
     public async Task Create_order_that_fails_is_a_problem_and_not_ok()
     {
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CreateOrderCommand, bool>>(), default)
+        _commandsMock.CreateOrderAsync(Arg.Any<CreateOrderCommand>(), Arg.Any<Guid>())
             .Returns(Task.FromResult(false));
 
         var result = await OrdersApi.CreateOrderAsync(Guid.NewGuid(), FakeCreateOrderRequest(), Services());
@@ -109,7 +109,7 @@ public class OrdersWebApiTest
     [TestMethod]
     public async Task Cancel_order_that_is_not_valid_is_a_bad_request()
     {
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CancelOrderCommand, bool>>(), default)
+        _commandsMock.CancelOrderAsync(Arg.Any<CancelOrderCommand>(), Arg.Any<Guid>())
             .Returns<Task<bool>>(_ => throw NotValid("OrderNumber", "'Order Number' must not be empty."));
 
         var result = await OrdersApi.CancelOrderAsync(Guid.NewGuid(), new CancelOrderCommand(1), Services());
@@ -120,7 +120,7 @@ public class OrdersWebApiTest
     [TestMethod]
     public async Task Ship_order_that_is_not_valid_is_a_bad_request()
     {
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<ShipOrderCommand, bool>>(), default)
+        _commandsMock.ShipOrderAsync(Arg.Any<ShipOrderCommand>(), Arg.Any<Guid>())
             .Returns<Task<bool>>(_ => throw NotValid("OrderNumber", "'Order Number' must not be empty."));
 
         var result = await OrdersApi.ShipOrderAsync(Guid.NewGuid(), new ShipOrderCommand(1), Services());
@@ -131,7 +131,7 @@ public class OrdersWebApiTest
     [TestMethod]
     public async Task Cancel_order_that_cannot_be_cancelled_is_a_bad_request_with_the_reason()
     {
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CancelOrderCommand, bool>>(), default)
+        _commandsMock.CancelOrderAsync(Arg.Any<CancelOrderCommand>(), Arg.Any<Guid>())
             .Returns<Task<bool>>(_ => throw new OrderingDomainException("Is not possible to change the order status from Paid to Cancelled."));
 
         var result = await OrdersApi.CancelOrderAsync(Guid.NewGuid(), new CancelOrderCommand(1), Services());
@@ -143,7 +143,7 @@ public class OrdersWebApiTest
     [TestMethod]
     public async Task Ship_order_that_cannot_be_shipped_is_a_bad_request_with_the_reason()
     {
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<ShipOrderCommand, bool>>(), default)
+        _commandsMock.ShipOrderAsync(Arg.Any<ShipOrderCommand>(), Arg.Any<Guid>())
             .Returns<Task<bool>>(_ => throw new OrderingDomainException("Is not possible to change the order status from Submitted to Shipped."));
 
         var result = await OrdersApi.ShipOrderAsync(Guid.NewGuid(), new ShipOrderCommand(1), Services());
@@ -152,7 +152,7 @@ public class OrdersWebApiTest
         Assert.Contains("from Submitted to Shipped", badRequest.Value);
     }
 
-    private OrderServices Services() => new(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+    private OrderServices Services() => new(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
 
     private static OrderingDomainException NotValid(string property, string message)
         => new("Command Validation Errors", new FluentValidation.ValidationException("Validation exception", [new FluentValidation.Results.ValidationFailure(property, message)]));
@@ -174,7 +174,7 @@ public class OrdersWebApiTest
             .Returns(Task.FromResult(fakeDynamicResult));
 
         // Act
-        var orderServices = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+        var orderServices = new OrderServices(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
         var result = await OrdersApi.GetOrdersByUserAsync(orderServices);
 
         // Assert
@@ -191,7 +191,7 @@ public class OrdersWebApiTest
             .Returns(Task.FromResult(fakeDynamicResult));
 
         // Act
-        var orderServices = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+        var orderServices = new OrderServices(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
         var result = await OrdersApi.GetOrderAsync(fakeOrderId, orderServices);
 
         // Assert
@@ -210,7 +210,7 @@ public class OrdersWebApiTest
 #pragma warning restore NS5003
 
         // Act
-        var orderServices = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+        var orderServices = new OrderServices(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
         var result = await OrdersApi.GetOrderAsync(fakeOrderId, orderServices);
 
         // Assert
@@ -236,9 +236,9 @@ public class OrdersWebApiTest
     [TestMethod]
     public async Task Cancel_order_returns_problem_when_command_fails()
     {
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<CancelOrderCommand, bool>>(), default)
+        _commandsMock.CancelOrderAsync(Arg.Any<CancelOrderCommand>(), Arg.Any<Guid>())
             .Returns(Task.FromResult(false));
-        var services = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+        var services = new OrderServices(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
 
         var result = await OrdersApi.CancelOrderAsync(Guid.NewGuid(), new CancelOrderCommand(1), services);
 
@@ -249,9 +249,9 @@ public class OrdersWebApiTest
     [TestMethod]
     public async Task Ship_order_returns_problem_when_command_fails()
     {
-        _mediatorMock.Send(Arg.Any<IdentifiedCommand<ShipOrderCommand, bool>>(), default)
+        _commandsMock.ShipOrderAsync(Arg.Any<ShipOrderCommand>(), Arg.Any<Guid>())
             .Returns(Task.FromResult(false));
-        var services = new OrderServices(_mediatorMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
+        var services = new OrderServices(_commandsMock, _orderQueriesMock, _identityServiceMock, _loggerMock);
 
         var result = await OrdersApi.ShipOrderAsync(Guid.NewGuid(), new ShipOrderCommand(1), services);
 

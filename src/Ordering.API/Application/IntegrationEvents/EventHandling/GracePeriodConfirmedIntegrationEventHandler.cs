@@ -1,7 +1,7 @@
 ﻿namespace eShop.Ordering.API.Application.IntegrationEvents.EventHandling;
 
 internal class GracePeriodConfirmedIntegrationEventHandler(
-    IMediator mediator,
+    IOrderCommands commands,
     ILogger<GracePeriodConfirmedIntegrationEventHandler> logger) : IIntegrationEventHandler<GracePeriodConfirmedIntegrationEvent>
 {
     /// <summary>
@@ -16,15 +16,6 @@ internal class GracePeriodConfirmedIntegrationEventHandler(
     {
         logger.LogInformation("Handling integration event: {IntegrationEventId} - ({@IntegrationEvent})", @event.Id, @event);
 
-        var command = new SetAwaitingValidationOrderStatusCommand(@event.OrderId);
-
-        logger.LogInformation(
-            "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            command.GetGenericTypeName(),
-            nameof(command.OrderNumber),
-            command.OrderNumber,
-            command);
-
-        await mediator.Send(command);
+        await commands.SetAwaitingValidationAsync(@event.OrderId);
     }
 }

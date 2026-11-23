@@ -1,7 +1,7 @@
 ﻿namespace eShop.Ordering.API.Application.IntegrationEvents.EventHandling;
 
 internal class OrderPaymentSucceededIntegrationEventHandler(
-    IMediator mediator,
+    IOrderCommands commands,
     ILogger<OrderPaymentSucceededIntegrationEventHandler> logger) :
     IIntegrationEventHandler<OrderPaymentSucceededIntegrationEvent>
 {
@@ -9,15 +9,6 @@ internal class OrderPaymentSucceededIntegrationEventHandler(
     {
         logger.LogInformation("Handling integration event: {IntegrationEventId} - ({@IntegrationEvent})", @event.Id, @event);
 
-        var command = new SetPaidOrderStatusCommand(@event.OrderId);
-
-        logger.LogInformation(
-            "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            command.GetGenericTypeName(),
-            nameof(command.OrderNumber),
-            command.OrderNumber,
-            command);
-
-        await mediator.Send(command);
+        await commands.SetPaidAsync(@event.OrderId);
     }
 }

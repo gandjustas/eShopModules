@@ -29,19 +29,17 @@ internal static class OrdersApi
             return TypedResults.BadRequest("Empty GUID is not valid for request ID");
         }
 
-        var requestCancelOrder = new IdentifiedCommand<CancelOrderCommand, bool>(command, requestId);
-
         services.Logger.LogInformation(
             "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            requestCancelOrder.GetGenericTypeName(),
-            nameof(requestCancelOrder.Command.OrderNumber),
-            requestCancelOrder.Command.OrderNumber,
-            requestCancelOrder);
+            command.GetGenericTypeName(),
+            nameof(command.OrderNumber),
+            command.OrderNumber,
+            command);
 
         bool commandResult;
         try
         {
-            commandResult = await services.Mediator.Send(requestCancelOrder);
+            commandResult = await services.Commands.CancelOrderAsync(command, requestId);
         }
         catch (OrderingDomainException ex)
         {
@@ -66,19 +64,17 @@ internal static class OrdersApi
             return TypedResults.BadRequest("Empty GUID is not valid for request ID");
         }
 
-        var requestShipOrder = new IdentifiedCommand<ShipOrderCommand, bool>(command, requestId);
-
         services.Logger.LogInformation(
             "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            requestShipOrder.GetGenericTypeName(),
-            nameof(requestShipOrder.Command.OrderNumber),
-            requestShipOrder.Command.OrderNumber,
-            requestShipOrder);
+            command.GetGenericTypeName(),
+            nameof(command.OrderNumber),
+            command.OrderNumber,
+            command);
 
         bool commandResult;
         try
         {
-            commandResult = await services.Mediator.Send(requestShipOrder);
+            commandResult = await services.Commands.ShipOrderAsync(command, requestId);
         }
         catch (OrderingDomainException ex)
         {
@@ -134,7 +130,7 @@ internal static class OrdersApi
             command.BuyerId,
             command);
 
-        return await services.Mediator.Send(command);
+        return await services.Commands.CreateOrderDraftAsync(command);
     }
 
     public static async Task<Results<Ok, BadRequest<string>, ProblemHttpResult>> CreateOrderAsync(
@@ -165,19 +161,16 @@ internal static class OrdersApi
                 maskedCCNumber, request.CardHolderName, request.CardExpiration,
                 request.CardSecurityNumber, request.CardTypeId);
 
-            var requestCreateOrder = new IdentifiedCommand<CreateOrderCommand, bool>(createOrderCommand, requestId);
-
             services.Logger.LogInformation(
-                "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-                requestCreateOrder.GetGenericTypeName(),
-                nameof(requestCreateOrder.Id),
-                requestCreateOrder.Id,
-                requestCreateOrder);
+                "Sending command: {CommandName} - {IdProperty}: {CommandId}",
+                createOrderCommand.GetGenericTypeName(),
+                nameof(requestId),
+                requestId);
 
             bool result;
             try
             {
-                result = await services.Mediator.Send(requestCreateOrder);
+                result = await services.Commands.CreateOrderAsync(createOrderCommand, requestId);
             }
             catch (OrderingDomainException ex)
             {
