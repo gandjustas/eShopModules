@@ -1,4 +1,3 @@
-using eShop.EventBus.Abstractions;
 using FusionModules.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +12,7 @@ namespace eShop.Topology.Tests;
 /// </summary>
 public static class TopologyProbe
 {
-    // Сборки самих сервисов. Общие библиотеки (EventBus, ServiceDefaults, журнал событий) и сборки, на которые
+    // Сборки самих сервисов. Общие библиотеки (ServiceDefaults) и сборки, на которые
     // сервис опирается (Ordering.Domain, Ordering.Infrastructure, WebAppComponents), сюда не входят:
     // их регистрации ничего не говорят о том, что отдаёт именно этот сервис
     static readonly HashSet<string> ServiceAssemblies = new(StringComparer.Ordinal)
@@ -27,12 +26,6 @@ public static class TopologyProbe
         .. host.Services.Routes()
             .Select(route => $"{(route.Method == ModuleRoute.AnyMethod ? "*" : route.Method)} {route.Pattern}")
             .Distinct()
-            .Order(StringComparer.Ordinal)
-    ];
-
-    public static string[] Events(ITopologyHost host) =>
-    [
-        .. (host.Services.GetService<IOptions<EventBusSubscriptionInfo>>()?.Value.EventTypes.Keys ?? (IEnumerable<string>)[])
             .Order(StringComparer.Ordinal)
     ];
 

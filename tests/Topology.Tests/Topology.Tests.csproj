@@ -22,8 +22,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Общая шина: пробе нужен EventBusSubscriptionInfo -->
-    <ProjectReference Include="..\..\src\EventBus\EventBus.csproj" />
   </ItemGroup>
 
 </Project>

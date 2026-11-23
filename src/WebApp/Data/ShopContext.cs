@@ -1,5 +1,4 @@
-﻿using eShop.IntegrationEventLogEF;
-using FusionModules.EntityFrameworkCore;
+﻿using FusionModules.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
@@ -24,9 +23,6 @@ internal sealed class ShopContext(DbContextOptions<ShopContext> options) : Ident
 
         // Vector search of the catalog
         modelBuilder.HasPostgresExtension("vector");
-
-        // The outbox is shared by the modules that publish integration events
-        modelBuilder.UseIntegrationEventLogs();
 
         modelBuilder.ApplyModuleConfigurations(this);
 

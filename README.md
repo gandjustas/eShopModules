@@ -115,7 +115,7 @@ Aspire provisions the `gpt-4.1-mini` and `text-embedding-3-small` deployments an
 The AppHost is already configured with an Azure Container Apps environment, so the Aspire CLI can deploy directly from the application model. See the [Aspire Azure Container Apps deployment guide](https://aspire.dev/deployment/azure/container-apps/) for details.
 
 > [!WARNING]
-> This sample deploys PostgreSQL, Redis, and RabbitMQ as containers in Azure Container Apps. This configuration is intended for evaluation and demonstrations, not production data.
+> This sample deploys PostgreSQL and Redis as containers in Azure Container Apps. This configuration is intended for evaluation and demonstrations, not production data.
 
 Prerequisites:
 

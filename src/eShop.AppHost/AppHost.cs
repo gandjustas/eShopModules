@@ -7,8 +7,6 @@ builder.AddForwardedHeaders();
 builder.AddAzureContainerAppEnvironment("aca");
 
 var redis = builder.AddRedis("redis");
-var rabbitMq = builder.AddRabbitMQ("eventbus")
-    .WithLifetime(ContainerLifetime.Persistent);
 var postgres = builder.AddPostgres("postgres")
     .WithImage("ankane/pgvector")
     .WithImageTag("latest")
@@ -31,7 +29,6 @@ var webApp = builder.AddDotnetProject("webapp", "../WebApp", o => o.LaunchProfil
     .WithExternalHttpEndpoints()
     .WithUrls(c => c.Urls.ForEach(u => u.DisplayText = $"Online Store ({u.Endpoint?.EndpointName})"))
     .WithReference(redis)
-    .WithReference(rabbitMq).WaitFor(rabbitMq)
     .WithReference(shopDb).WaitFor(shopDb)
     .WithHttpHealthCheck("/health")
     // Порты для мобильных клиентов (ClientApp, HybridApp): не зависят от профилей launchSettings.

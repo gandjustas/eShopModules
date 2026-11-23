@@ -36,16 +36,6 @@ public class TopologyTests
 
     [Theory]
     [MemberData(nameof(Names))]
-    public async Task Subscribes_to_the_events_of_the_service(string name)
-    {
-        var topology = Find(name);
-        await using var host = TopologyHost.Start(topology);
-
-        Check(topology, Baseline.Services[name].Events, TopologyProbe.Events(host));
-    }
-
-    [Theory]
-    [MemberData(nameof(Names))]
     public async Task Runs_the_background_services_of_the_service(string name)
     {
         var topology = Find(name);

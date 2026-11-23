@@ -4,10 +4,9 @@
 
 namespace eShop.Topology.Tests;
 
-/// <summary>Что отдаёт сервис: маршруты, подписки на события, службы, регистрации и таблицы.</summary>
+/// <summary>Что отдаёт сервис: маршруты, службы, регистрации и таблицы.</summary>
 public sealed record ServiceBaseline(
     string[] Routes,
-    string[] Events,
     string[] Hosted,
     string[] Services,
     string[] Tables);
@@ -26,8 +25,6 @@ public static class Baseline
                     "POST /BasketApi.Basket/UpdateBasket",
                 ],
                 [
-                ],
-                [
                     "factory x1",
                 ],
                 [
@@ -35,7 +32,6 @@ public static class Baseline
                     "Singleton eShop.Basket.API.Repositories.IBasketRepository -> eShop.Basket.API.Repositories.RedisBasketRepository",
                 ],
                 [
-                    "eventlog.IntegrationEventLog",
                 ]),
             ["Catalog.API"] = new(
                 [
@@ -58,21 +54,17 @@ public static class Baseline
                     "PUT /api/catalog/items/{id:int}",
                 ],
                 [
-                ],
-                [
-                    "factory x2",
+                    "factory x1",
                 ],
                 [
                     "Scoped eShop.Catalog.API.Services.ICatalogAI -> eShop.Catalog.API.Services.CatalogAI",
                     "Scoped eShop.ServiceDefaults.IModuleSeeder -> eShop.Catalog.API.Infrastructure.CatalogSeed",
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
-                    "Transient eShop.Catalog.API.IntegrationEvents.ICatalogIntegrationEventService -> eShop.Catalog.API.IntegrationEvents.CatalogIntegrationEventService",
                 ],
                 [
                     "catalog.Catalog",
                     "catalog.CatalogBrand",
                     "catalog.CatalogType",
-                    "eventlog.IntegrationEventLog",
                 ]),
             ["Identity.API"] = new(
                 [
@@ -96,7 +88,6 @@ public static class Baseline
                     "POST /Device/UserCodeCapture/{id?}",
                     "POST /Grants/Revoke/{id?}",
                 ],
-                [],
                 [
                     "factory x1",
                 ],
@@ -108,7 +99,6 @@ public static class Baseline
                     "Transient eShop.Identity.API.Services.IRedirectService -> eShop.Identity.API.Services.RedirectService",
                 ],
                 [
-                    "eventlog.IntegrationEventLog",
                     "identity.AspNetRoleClaims",
                     "identity.AspNetRoles",
                     "identity.AspNetUserClaims",
@@ -119,7 +109,6 @@ public static class Baseline
                 ]),
             ["OrderProcessor"] = new(
                 [],
-                [],
                 [
                     "eShop.OrderProcessor.Services.GracePeriodManagerService",
                     "factory x1",
@@ -129,7 +118,6 @@ public static class Baseline
                     "Singleton Microsoft.Extensions.Hosting.IHostedService -> eShop.OrderProcessor.Services.GracePeriodManagerService",
                 ],
                 [
-                    "eventlog.IntegrationEventLog",
                 ]),
             ["Ordering.API"] = new(
                 [
@@ -143,9 +131,7 @@ public static class Baseline
                     "PUT /api/orders/ship",
                 ],
                 [
-                ],
-                [
-                    "factory x2",
+                    "factory x1",
                 ],
                 [
                     "Scoped FluentValidation.IValidator`1[eShop.Ordering.API.Application.Commands.CancelOrderCommand] -> eShop.Ordering.API.Application.Validations.CancelOrderCommandValidator",
@@ -160,7 +146,6 @@ public static class Baseline
                     "Transient eShop.Ordering.API.Infrastructure.Services.IIdentityService -> eShop.Ordering.API.Infrastructure.Services.IdentityService",
                 ],
                 [
-                    "eventlog.IntegrationEventLog",
                     "ordering.buyers",
                     "ordering.cardtypes",
                     "ordering.orderItems",
@@ -171,15 +156,12 @@ public static class Baseline
             ["PaymentProcessor"] = new(
                 [],
                 [
-                ],
-                [
                     "factory x1",
                 ],
                 [
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                 ],
                 [
-                    "eventlog.IntegrationEventLog",
                 ]),
             ["WebApp"] = new(
                 [
@@ -213,9 +195,7 @@ public static class Baseline
                     "POST /user/orders",
                 ],
                 [
-                ],
-                [
-                    "factory x2",
+                    "factory x1",
                 ],
                 [
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
@@ -228,7 +208,6 @@ public static class Baseline
                     "Singleton eShop.WebAppComponents.Services.IProductImageUrlProvider -> eShop.WebApp.Services.ProductImageUrlProvider",
                 ],
                 [
-                    "eventlog.IntegrationEventLog",
                     "identity.AspNetRoleClaims",
                     "identity.AspNetRoles",
                     "identity.AspNetUserClaims",
@@ -262,7 +241,6 @@ public static class Baseline
                     "POST /webhook-received",
                 ],
                 [],
-                [],
                 [
                     "Singleton eShop.WebhookClient.Services.HooksRepository -> eShop.WebhookClient.Services.HooksRepository",
                     "Transient eShop.WebhookClient.Services.WebhooksClient -> factory/instance",
@@ -277,19 +255,14 @@ public static class Baseline
                     "POST /api/webhooks/",
                 ],
                 [
-                    "ProductPriceChangedIntegrationEvent",
-                ],
-                [
                     "factory x2",
                 ],
                 [
                     "Scoped eShop.WebApp.Data.ShopContext -> eShop.WebApp.Data.ShopContext",
                     "Transient Webhooks.API.Services.IGrantUrlTesterService -> Webhooks.API.Services.GrantUrlTesterService",
                     "Transient Webhooks.API.Services.IWebhooksSender -> Webhooks.API.Services.WebhooksSender",
-                    "Transient [Webhooks.API.IntegrationEvents.ProductPriceChangedIntegrationEvent] eShop.EventBus.Abstractions.IIntegrationEventHandler -> Webhooks.API.IntegrationEvents.ProductPriceChangedIntegrationEventHandler",
                 ],
                 [
-                    "eventlog.IntegrationEventLog",
                     "webhooks.Subscriptions",
                 ]),
         };

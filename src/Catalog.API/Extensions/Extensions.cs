@@ -10,13 +10,7 @@ internal static class Extensions
 
         // Add the integration services that consume the DbContext
         // С ключом: журнал событий общий, но сервисы модулей получают его под своим именем
-        builder.Services.AddKeyedTransient<IIntegrationEventLogService, IntegrationEventLogService<DbContext>>("catalog");
-
-        builder.Services.AddTransient<ICatalogIntegrationEventService, CatalogIntegrationEventService>();
-
         builder.Services.AddScoped<eShop.Contracts.Catalog.IStockService, LocalStockService>();
-
-        builder.AddRabbitMqEventBus("eventbus");
 
         builder.Services.AddOptions<CatalogOptions>()
             .BindConfiguration(nameof(CatalogOptions));

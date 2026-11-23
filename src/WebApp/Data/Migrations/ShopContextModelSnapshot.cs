@@ -17,7 +17,7 @@ partial class ShopContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261123134635_WebhookDeliveries";
+    public override string LastMigrationId => "20261123135352_DropEventLog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -345,37 +345,6 @@ partial class ShopContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("CatalogType", "catalog");
-            });
-
-        modelBuilder.Entity("eShop.IntegrationEventLogEF.IntegrationEventLogEntry", b =>
-            {
-                b.Property<Guid>("EventId")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
-
-                b.Property<string>("Content")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<DateTime>("CreationTime")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("EventTypeName")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<int>("State")
-                    .HasColumnType("integer");
-
-                b.Property<int>("TimesSent")
-                    .HasColumnType("integer");
-
-                b.Property<Guid>("TransactionId")
-                    .HasColumnType("uuid");
-
-                b.HasKey("EventId");
-
-                b.ToTable("IntegrationEventLog", "eventlog");
             });
 
         modelBuilder.Entity("eShop.Ordering.Domain.AggregatesModel.BuyerAggregate.Buyer", b =>

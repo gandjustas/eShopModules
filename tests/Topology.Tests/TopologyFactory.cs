@@ -24,7 +24,6 @@ public sealed class TopologyFactory<TProgram>(string[] modules)
 {
     const string Postgres = "Host=127.0.0.1;Port=1;Database=unused;Username=unused;Password=unused";
     const string Redis = "127.0.0.1:1,abortConnect=false,connectTimeout=100";
-    const string RabbitMq = "amqp://127.0.0.1:1";
 
     IReadOnlyList<ServiceDescriptor> descriptors = [];
 
@@ -43,9 +42,6 @@ public sealed class TopologyFactory<TProgram>(string[] modules)
         builder
             .UseConnectionStrings(
                 ("redis", Redis),
-                // PaymentProcessor и WebApp называют шину с заглавной буквы, остальные со строчной
-                ("eventbus", RabbitMq),
-                ("EventBus", RabbitMq),
                 ("shopdb", Postgres))
             // Витрина и клиент вебхуков не стартуют без адреса Identity и собственного адреса
             .UseSetting("IdentityUrl", "http://localhost")

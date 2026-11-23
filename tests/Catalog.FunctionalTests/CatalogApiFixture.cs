@@ -29,14 +29,13 @@ public sealed class CatalogApiFixture : ModularWebApplicationFactory<webapp::Pro
         _app = appBuilder.Build();
     }
 
-    // The host is WebApp: it needs its own settings, the fake bus connection is never opened
+    // The host is WebApp: it needs its own settings
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder
             .UseSetting("IdentityUrl", "http://identity.test")
             .UseSetting("CallBackUrl", "http://identity.test")
             .UseSetting("Identity:Url", "http://identity.test")
-            .UseSetting("ConnectionStrings:EventBus", "amqp://127.0.0.1:1")
             // The host has one module, so the storefront services that need the other modules cannot be built
             .UseDefaultServiceProvider(options => options.ValidateOnBuild = false);
         base.ConfigureWebHost(builder);
