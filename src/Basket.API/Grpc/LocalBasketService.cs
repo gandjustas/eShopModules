@@ -22,4 +22,10 @@ internal sealed class LocalBasketService(IBasketRepository repository) : IBasket
     }
 
     public Task DeleteBasketAsync(string buyerId) => repository.DeleteBasketAsync(buyerId);
+
+    public async Task AddItemAsync(string buyerId, int productId, int quantity)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(quantity, 1);
+        await repository.AddItemAsync(buyerId, productId, quantity);
+    }
 }

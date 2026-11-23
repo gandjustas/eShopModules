@@ -84,6 +84,8 @@ public sealed class OrderingApiFixture : ShopApiFixture
         public Task<IReadOnlyCollection<BasketQuantity>> GetBasketAsync(string buyerId) => throw new NotSupportedException();
 
         public Task UpdateBasketAsync(string buyerId, IReadOnlyCollection<BasketQuantity> items) => throw new NotSupportedException();
+
+        public Task AddItemAsync(string buyerId, int productId, int quantity) => throw new NotSupportedException();
     }
 
     public sealed class RecordingWebhooks : IWebhookEvents
