@@ -1,4 +1,5 @@
 ﻿using FusionModules;
+using Webhooks.API.Extensions;
 
 [assembly: HostingStartup(typeof(Webhooks.API.Module))]
 
@@ -10,7 +11,7 @@ internal sealed class Module : ModuleBase
     protected override void ConfigureServices(IHostApplicationBuilder builder)
     {
         builder.Services.AddTransient<IGrantUrlTesterService, GrantUrlTesterService>();
-        builder.Services.AddTransient<IWebhooksSender, WebhooksSender>();
+        builder.Services.AddWebhooksSender();
 
         // The hooks of the events are queued in the transaction of the event and sent by a worker
         builder.Services.AddScoped<eShop.Contracts.Webhooks.IWebhookEvents, WebhookEvents>();
