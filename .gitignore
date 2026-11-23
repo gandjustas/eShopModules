@@ -493,3 +493,6 @@ $RECYCLE.BIN/
 /playwright/.auth/
 /user.json
 .azure
+
+# The inventory of the modules that the dotnet-modules tool writes
+inventory-*.json
