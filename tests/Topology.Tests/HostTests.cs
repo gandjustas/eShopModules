@@ -53,7 +53,7 @@ public class HostTests
 
         var lost = Topologies.Current
             .Where(topology => topology.Modules.Length > 0)
-            .SelectMany(topology => Baseline.Services[topology.Name].Routes
+            .SelectMany(topology => ModuleExpectations.Modules[topology.Name].Routes
                 .Select(route => (topology.Name, Route: Prefixed(route, topology.RoutePrefix))))
             .Where(item => !served.Contains(item.Route))
             .Select(item => $"{item.Name}: {item.Route}")

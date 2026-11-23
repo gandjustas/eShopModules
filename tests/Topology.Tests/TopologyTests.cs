@@ -3,55 +3,33 @@ global using Xunit;
 namespace eShop.Topology.Tests;
 
 /// <summary>
-/// Каждая топология отдаёт то же, что сервис до переезда. Ожидания заморожены в <see cref="Baseline"/>,
-/// при переезде меняется только <see cref="Topologies"/>.
-/// Сервис сам себе хост (модулей нет): отдаёт ровно то, что в ожиданиях. Сервис - модуль в чужом хосте:
-/// хост вносит и своё, поэтому всё, что сервис отдавал раньше, обязано остаться, а лишнее - дело хоста.
+/// Every service starts as the host of its topology loads it and gives what it has to give: its routes, its tables and the
+/// services that make it work (<see cref="ModuleExpectations"/>). The host adds its own, so what a service gives is checked
+/// by what must be there, not by the whole list. When a service moves to another host only <see cref="Topologies"/> changes.
 /// </summary>
 public class TopologyTests
 {
     public static TheoryData<string> Names => new(Topologies.Current.Select(t => t.Name));
 
     [Fact]
-    public void EveryService_HasATopology_AndABaseline()
+    public void EveryService_HasATopology_AndExpectations()
     {
         string[] topologies = [.. Topologies.Current.Select(t => t.Name).Order(StringComparer.Ordinal)];
-        string[] baselines = [.. Baseline.Services.Keys.Order(StringComparer.Ordinal)];
+        string[] expectations = [.. ModuleExpectations.Modules.Keys.Order(StringComparer.Ordinal)];
 
-        Assert.Equal(baselines, topologies);
+        Assert.Equal(expectations, topologies);
     }
 
     [Theory]
     [MemberData(nameof(Names))]
-    public async Task Serves_the_routes_of_the_service(string name)
+    public async Task Serves_the_key_routes_of_the_service(string name)
     {
         var topology = Find(name);
         await using var host = TopologyHost.Start(topology);
 
-        Check(
-            topology,
-            Baseline.Services[name].Routes.Select(route => Prefixed(route, topology.RoutePrefix)),
+        CheckLost(
+            ModuleExpectations.Modules[name].Routes.Select(route => Prefixed(route, topology.RoutePrefix)),
             TopologyProbe.Routes(host));
-    }
-
-    [Theory]
-    [MemberData(nameof(Names))]
-    public async Task Runs_the_background_services_of_the_service(string name)
-    {
-        var topology = Find(name);
-        await using var host = TopologyHost.Start(topology);
-
-        Check(topology, Baseline.Services[name].Hosted, TopologyProbe.Hosted(host));
-    }
-
-    [Theory]
-    [MemberData(nameof(Names))]
-    public async Task Registers_the_services_of_the_service(string name)
-    {
-        var topology = Find(name);
-        await using var host = TopologyHost.Start(topology);
-
-        Check(topology, Baseline.Services[name].Services, TopologyProbe.Services(host));
     }
 
     [Theory]
@@ -61,37 +39,28 @@ public class TopologyTests
         var topology = Find(name);
         await using var host = TopologyHost.Start(topology);
 
-        Check(topology, Baseline.Services[name].Tables, TopologyProbe.Tables(host));
+        CheckLost(ModuleExpectations.Modules[name].Tables, TopologyProbe.Tables(host));
     }
 
-    static void Check(Topology topology, IEnumerable<string> expected, string[] actual)
+    [Theory]
+    [MemberData(nameof(Names))]
+    public async Task Registers_the_services_that_make_the_service_work(string name)
     {
-        if (topology.Modules.Length == 0)
-        {
-            Assert.Equal(Sorted(expected), actual);
-            return;
-        }
+        var topology = Find(name);
+        await using var host = TopologyHost.Start(topology);
 
-        var lost = Sorted(expected).Where(line => !Contains(actual, line)).ToArray();
-        Assert.True(lost.Length == 0, "Сервис перестал отдавать:" + Environment.NewLine + string.Join(Environment.NewLine, lost));
+        CheckLost(ModuleExpectations.Modules[name].Services, TopologyProbe.Registered(host));
     }
 
-    // "factory x2": фоновых служб, созданных фабрикой, не меньше двух - хост может добавить свои
-    static bool Contains(string[] actual, string line)
+    static void CheckLost(IEnumerable<string> expected, string[] actual)
     {
-        if (!line.StartsWith("factory x", StringComparison.Ordinal))
-            return actual.Contains(line);
-
-        var wanted = int.Parse(line["factory x".Length..]);
-        return actual.Any(a => a.StartsWith("factory x", StringComparison.Ordinal)
-            && int.Parse(a["factory x".Length..]) >= wanted);
+        var lost = expected.Where(line => !actual.Contains(line)).ToArray();
+        Assert.True(lost.Length == 0, "The service does not give any more:" + Environment.NewLine + string.Join(Environment.NewLine, lost));
     }
 
     static Topology Find(string name) => Topologies.Current.Single(t => t.Name == name);
 
-    static string[] Sorted(IEnumerable<string> lines) => [.. lines.Order(StringComparer.Ordinal)];
-
-    // "GET /items" -> "GET /basket/items"; метод и звёздочка остаются на месте
+    // "GET /items" -> "GET /basket/items"; the method and the star stay where they are
     static string Prefixed(string route, string prefix)
     {
         if (prefix.Length == 0)

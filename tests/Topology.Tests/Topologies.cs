@@ -7,7 +7,7 @@ namespace eShop.Topology.Tests;
 /// Топология: какой хост поднимает тест, какие модули он загружает и под каким префиксом
 /// отдаёт маршруты. Это то же, что решает развёртывание: образ, HOSTINGSTARTUPASSEMBLIES и путь.
 /// </summary>
-/// <param name="Name">Сервис до переезда; по нему берётся замороженный <see cref="Baseline"/>.</param>
+/// <param name="Name">Сервис; по нему берутся его ожидания из <see cref="ModuleExpectations"/>.</param>
 /// <param name="Program">Тип Program хоста: из его сборки поднимается приложение.</param>
 /// <param name="Modules">Имена сборок модулей, как в HOSTINGSTARTUPASSEMBLIES. Пусто: хост один.</param>
 /// <param name="RoutePrefix">Префикс, под которым хост отдаёт маршруты сервиса; пусто, если без префикса.</param>
@@ -15,8 +15,8 @@ public sealed record Topology(string Name, Type Program, string[] Modules, strin
 
 /// <summary>
 /// Единственный файл, который правится при переезде сервиса в модуль: тип хоста, модули и префикс.
-/// Ожидания (<see cref="Baseline"/>) и тесты не меняются, поэтому красный тест значит, что модуль
-/// после переезда отдаёт не то же, что сервис до него.
+/// Ожидания (<see cref="ModuleExpectations"/>) и тесты не меняются, поэтому красный тест значит, что модуль
+/// после переезда не отдаёт что-то из того, что должен.
 /// </summary>
 public static class Topologies
 {

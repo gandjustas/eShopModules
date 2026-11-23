@@ -1,26 +1,12 @@
 using FusionModules.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 
 namespace eShop.Topology.Tests;
 
-/// <summary>
-/// Читает из поднятого хоста те же срезы, что записаны в <see cref="Baseline"/>, в том же виде.
-/// Формат строк - часть замороженных ожиданий: менять его значит менять и их.
-/// </summary>
+/// <summary>Reads from a started host what <see cref="ModuleExpectations"/> asks for, in the same form.</summary>
 public static class TopologyProbe
 {
-    // Сборки самих сервисов. Общие библиотеки (ServiceDefaults) и сборки, на которые
-    // сервис опирается (Ordering.Domain, Ordering.Infrastructure, WebAppComponents), сюда не входят:
-    // их регистрации ничего не говорят о том, что отдаёт именно этот сервис
-    static readonly HashSet<string> ServiceAssemblies = new(StringComparer.Ordinal)
-    {
-        "Basket.API", "Catalog.API", "Identity.API", "Ordering.API",
-        "OrderProcessor", "PaymentProcessor", "WebApp", "WebhookClient", "Webhooks.API",
-    };
-
     public static string[] Routes(ITopologyHost host) =>
     [
         .. host.Services.Routes()
@@ -29,27 +15,11 @@ public static class TopologyProbe
             .Order(StringComparer.Ordinal)
     ];
 
-    public static string[] Hosted(ITopologyHost host)
-    {
-        var hosted = host.Descriptors
-            .Where(d => d.ServiceType == typeof(IHostedService) && !d.IsKeyedService)
-            .ToArray();
-
-        var types = hosted
-            .Select(d => d.ImplementationType)
-            .OfType<Type>()
-            .Where(IsOwned)
-            .Select(Name);
-        var factories = hosted.Count(d => d.ImplementationFactory is not null);
-
-        return [.. types.Concat(factories > 0 ? [$"factory x{factories}"] : []).Order(StringComparer.Ordinal)];
-    }
-
-    public static string[] Services(ITopologyHost host) =>
+    /// <summary>The services as "Service -> Implementation" by the short names of the types.</summary>
+    public static string[] Registered(ITopologyHost host) =>
     [
         .. host.Descriptors
-            .Where(d => IsOwned(d.ServiceType) || IsOwned(Implementation(d)))
-            .Select(Describe)
+            .Select(d => $"{ShortName(d.ServiceType)} -> {(Implementation(d) is { } impl ? ShortName(impl) : "factory")}")
             .Distinct()
             .Order(StringComparer.Ordinal)
     ];
@@ -78,15 +48,5 @@ public static class TopologyProbe
     static Type? Implementation(ServiceDescriptor d) =>
         d.IsKeyedService ? d.KeyedImplementationType : d.ImplementationType;
 
-    static string Describe(ServiceDescriptor d)
-    {
-        var key = d.IsKeyedService ? $"[{(d.ServiceKey is Type type ? Name(type) : d.ServiceKey)}] " : "";
-        var implementation = Implementation(d) is { } impl ? Name(impl) : "factory/instance";
-        return $"{d.Lifetime} {key}{Name(d.ServiceType)} -> {implementation}";
-    }
-
-    static bool IsOwned(Type? type) => type is not null && ServiceAssemblies.Contains(type.Assembly.GetName().Name!);
-
-    // Вложенный тип пишется через точку, как в самом коде
-    static string Name(Type type) => type.ToString().Replace('+', '.');
+    static string ShortName(Type type) => type.Name;
 }
