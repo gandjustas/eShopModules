@@ -1,5 +1,12 @@
 # eShopModules - eShop as a modular monolith
 
+> **This branch is the manual migration**, made with FusionModules 0.4.0 and described in the
+> articles [Part 1: one process](https://habr.com/ru/articles/1109596/) and
+> [Part 2: one database, no bus and no MediatR](https://habr.com/ru/articles/1111730/) (in Russian).
+> Every commit they link is on this branch; the exact state they describe is the tag
+> `manual-migration-v1`. The repository's `main` is being redone with FusionModules' own migration
+> tools, step by step, so the two can be compared.
+
 This is a fork of the [dotnet/eShop](https://github.com/dotnet/eShop) reference application. The original runs an online store as a set of services that talk over HTTP, gRPC and RabbitMQ. This fork keeps the same store and the same features, and runs the services as modules of one ASP.NET Core host with one database, built with [FusionModules](https://github.com/gandjustas/FusionModules).
 
 The history is a sequence of small commits on top of upstream `main` (.NET 11 and the current Aspire). Every commit builds, passes the tests and the Playwright journeys, so the migration can be read step by step.
