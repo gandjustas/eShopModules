@@ -42,6 +42,12 @@ internal sealed class LocalOrderingService(IServiceScopeFactory scopes) : IOrder
         }
     }
 
+    public async Task<bool> StartFulfilmentAsync(int orderId)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IOrderCommands>().StartFulfilmentAsync(orderId);
+    }
+
     public async Task<IReadOnlyList<int>> GetOrdersAfterGracePeriodAsync(TimeSpan gracePeriod)
     {
         await using var scope = scopes.CreateAsyncScope();

@@ -16,6 +16,7 @@ namespace eShop.Ordering.FunctionalTests;
 
 public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
 {
+    private readonly OrderingApiFixture _fixture;
     private readonly WebApplicationFactory<host::Program> _webApplicationFactory;
     private readonly HttpClient _httpClient;
 
@@ -23,6 +24,7 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     {
         var handler = new ApiVersionHandler(new QueryStringApiVersionWriter(), new ApiVersion(1.0));
 
+        _fixture = fixture;
         _webApplicationFactory = fixture;
         _httpClient = _webApplicationFactory.CreateDefaultClient(handler);
     }
@@ -274,6 +276,109 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     }
 
     [Fact]
+    public async Task AnOrderTakesItsStockAndTheCancelOfItGivesTheStockBack()
+    {
+        const int product = 14;
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var stock = await StockOfAsync(product);
+
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(Item(product, quantity: 3)), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+        Assert.Equal(stock - 3, await StockOfAsync(product));
+
+        var cancel = await PutOrderCommandAsync("api/orders/cancel", orderNumber, Guid.NewGuid());
+
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        Assert.Equal(stock, await StockOfAsync(product));
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Cancelled, await StatusOfAsync(orderNumber));
+    }
+
+    [Fact]
+    public async Task AnOrderForMoreThanThereIsInStockIsABadRequestAndTakesAndCreatesNothing()
+    {
+        const int product = 15;
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var stock = await StockOfAsync(product);
+        var requestId = Guid.NewGuid();
+
+        var response = await PostOrderAsync(ValidOrderRequest(Item(product, quantity: stock + 1)), requestId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("not enough stock", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(stock, await StockOfAsync(product));
+        Assert.Empty((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+        Assert.False(await RequestWasRecordedAsync(requestId));
+    }
+
+    [Fact]
+    public async Task TwoOrdersForTheLastUnitMakeOneOrderAndTheOtherIsABadRequest()
+    {
+        const int product = 16;
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        await SetStockAsync(product, 1);
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var go = new TaskCompletionSource();
+
+        var posts = Enumerable.Range(0, 2)
+            .Select(_ => Task.Run(async () =>
+            {
+                await go.Task;
+                return await PostOrderAsync(ValidOrderRequest(Item(product, quantity: 1)) with { UserId = Guid.NewGuid().ToString() }, Guid.NewGuid());
+            }))
+            .ToList();
+        go.SetResult();
+        var responses = await Task.WhenAll(posts);
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.BadRequest], responses.Select(response => response.StatusCode).Order());
+        Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+        Assert.Equal(0, await StockOfAsync(product));
+    }
+
+    [Fact]
+    public async Task TheFulfilmentOfASubmittedOrderPaysItOnceAndKeepsTheStockTaken()
+    {
+        const int product = 17;
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var stock = await StockOfAsync(product);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(Item(product, quantity: 2)), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+
+        Assert.True(await ordering.StartFulfilmentAsync(orderNumber));
+
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Paid, await StatusOfAsync(orderNumber));
+        Assert.Equal(stock - 2, await StockOfAsync(product));
+        Assert.False(await ordering.StartFulfilmentAsync(orderNumber));
+        Assert.DoesNotContain(orderNumber, await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task TheFulfilmentOfAnOrderWhoseCardIsDeclinedCancelsItAndGivesTheStockBack()
+    {
+        const int product = 18;
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var stock = await StockOfAsync(product);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(Item(product, quantity: 2)), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+
+        _fixture.Payment.Succeeds = false;
+        try
+        {
+            Assert.True(await ordering.StartFulfilmentAsync(orderNumber));
+        }
+        finally
+        {
+            _fixture.Payment.Succeeds = true;
+        }
+
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Cancelled, await StatusOfAsync(orderNumber));
+        Assert.Equal(stock, await StockOfAsync(product));
+    }
+
+    [Fact]
     public async Task ConcurrentFirstOrdersOfANewBuyerAreAllCreatedWithASingleBuyer()
     {
         const int orders = 8;
@@ -384,6 +489,34 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
         var orderItemsProductIds = responseData.OrderItems.Select(x => x.ProductId);
         Assert.All(orderItemsProductIds, orderItemProdId => payloadItemsProductIds.Contains(orderItemProdId));
         // TODO: might need to add more asserts in here
+    }
+
+    private static BasketItem Item(int productId, int quantity)
+        => new() { Id = "1", ProductId = productId, ProductName = "Test", UnitPrice = 10, OldUnitPrice = 9, Quantity = quantity };
+
+    private async Task<int> StockOfAsync(int productId)
+    {
+        using var scope = _webApplicationFactory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        return await context.Database.SqlQuery<int>($"SELECT \"AvailableStock\" AS \"Value\" FROM catalog.\"Catalog\" WHERE \"Id\" = {productId}")
+            .SingleAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task SetStockAsync(int productId, int stock)
+    {
+        using var scope = _webApplicationFactory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        await context.Database.ExecuteSqlAsync($"UPDATE catalog.\"Catalog\" SET \"AvailableStock\" = {stock} WHERE \"Id\" = {productId}", TestContext.Current.CancellationToken);
+    }
+
+    private async Task<eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus> StatusOfAsync(int orderNumber)
+    {
+        using var scope = _webApplicationFactory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        return await context.Set<eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order>()
+            .Where(order => order.Id == orderNumber)
+            .Select(order => order.OrderStatus)
+            .SingleAsync(TestContext.Current.CancellationToken);
     }
 
     private static CreateOrderRequest ValidOrderRequest(BasketItem item = null)

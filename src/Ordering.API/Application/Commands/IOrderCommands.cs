@@ -16,13 +16,9 @@ internal interface IOrderCommands
     /// <summary>Prices the items as an order without keeping anything.</summary>
     Task<OrderDraftDTO> CreateOrderDraftAsync(CreateOrderDraftCommand command);
 
-    Task<bool> CancelOrderAsync(int orderNumber);
-
-    Task<bool> SetAwaitingValidationAsync(int orderNumber);
-
-    Task<bool> SetStockConfirmedAsync(int orderNumber);
-
-    Task<bool> SetStockRejectedAsync(int orderNumber, List<int> rejectedProductIds);
-
-    Task<bool> SetPaidAsync(int orderNumber);
+    /// <summary>
+    /// Pays a submitted order: it becomes paid, or cancelled with its stock given back when the payment fails.
+    /// Answers false when the order is not there or is not submitted any more.
+    /// </summary>
+    Task<bool> StartFulfilmentAsync(int orderNumber);
 }

@@ -106,18 +106,24 @@ public class OrderAggregateTest
     }
 
     [TestMethod]
-    public void Status_changes_that_depend_on_the_status_say_whether_they_changed_it()
+    public void A_submitted_order_is_paid_once()
     {
         var order = new Order(new Address("street", "city", "state", "country", "zipcode"));
-
-        Assert.IsFalse(order.SetStockConfirmedStatus());
-        Assert.IsFalse(order.SetPaidStatus());
         Assert.AreEqual(OrderStatus.Submitted, order.OrderStatus);
 
-        Assert.IsTrue(order.SetAwaitingValidationStatus());
-        Assert.IsFalse(order.SetAwaitingValidationStatus());
-        Assert.IsTrue(order.SetStockConfirmedStatus());
         Assert.IsTrue(order.SetPaidStatus());
         Assert.AreEqual(OrderStatus.Paid, order.OrderStatus);
+
+        Assert.IsFalse(order.SetPaidStatus());
+    }
+
+    [TestMethod]
+    public void A_cancelled_order_cannot_be_paid()
+    {
+        var order = new Order(new Address("street", "city", "state", "country", "zipcode"));
+        order.SetCancelledStatus();
+
+        Assert.IsFalse(order.SetPaidStatus());
+        Assert.AreEqual(OrderStatus.Cancelled, order.OrderStatus);
     }
 }

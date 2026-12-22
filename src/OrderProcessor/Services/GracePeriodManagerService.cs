@@ -1,13 +1,10 @@
 ﻿using eShop.Contracts.Ordering;
-using eShop.EventBus.Abstractions;
 using Microsoft.Extensions.Options;
-using eShop.OrderProcessor.Events;
 
 namespace eShop.OrderProcessor.Services
 {
     internal class GracePeriodManagerService(
         IOptions<BackgroundTaskOptions> options,
-        IEventBus eventBus,
         IOrderingService ordering,
         ILogger<GracePeriodManagerService> logger) : BackgroundService
     {
@@ -61,11 +58,16 @@ namespace eShop.OrderProcessor.Services
 
             foreach (var orderId in orderIds)
             {
-                var confirmGracePeriodEvent = new GracePeriodConfirmedIntegrationEvent(orderId);
-
-                logger.LogInformation("Publishing integration event: {IntegrationEventId} - ({@IntegrationEvent})", confirmGracePeriodEvent.Id, confirmGracePeriodEvent);
-
-                await eventBus.PublishAsync(confirmGracePeriodEvent);
+                // The order is paid, or cancelled, in one transaction. When it fails the order stays as it was
+                // and the next look finds it again
+                try
+                {
+                    await ordering.StartFulfilmentAsync(orderId);
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    logger.LogError(ex, "The order {OrderId} could not be fulfilled, the next look will try again", orderId);
+                }
             }
         }
 

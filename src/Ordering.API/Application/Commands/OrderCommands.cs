@@ -1,4 +1,6 @@
 using System.Data;
+using eShop.Contracts.Catalog;
+using eShop.Contracts.Payment;
 using Order = eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order;
 using eShop.Ordering.API.Extensions;
 
@@ -7,9 +9,12 @@ namespace eShop.Ordering.API.Application.Commands;
 /// <summary>
 /// What the handlers and the behaviors of the pipeline did, in one place: validate the command, open the
 /// transaction, remember the request id, change the order, commit, and only then send the events.
+/// What the order needs from the others (the stock, the payment) is asked for in the same transaction.
 /// </summary>
 internal class OrderCommands(
     DbContext context,
+    IStockService stock,
+    IPaymentService payments,
     IRequestManager requests,
     IOrderingIntegrationEventService integrationEvents,
     IServiceProvider services,
@@ -30,6 +35,7 @@ internal class OrderCommands(
                 order.AddOrderItem(item.ProductId, item.ProductName, item.UnitPrice, item.Discount, item.PictureUrl, item.Units);
             }
 
+            await TakeStockAsync(order);
             context.Orders.Add(order);
 
             // The orders of a new buyer that arrive together would all find no buyer and all insert one
@@ -64,13 +70,26 @@ internal class OrderCommands(
         });
 
     public Task<bool> CancelOrderAsync(CancelOrderCommand command, Guid requestId)
-        => RunOnceAsync(command, requestId, () => CancelAsync(command.OrderNumber));
+        => RunOnceAsync(command, requestId, async () =>
+        {
+            var order = await FindOrderAsync(command.OrderNumber);
+            return order != null && await CancelAsync(order);
+        });
 
     public Task<bool> ShipOrderAsync(ShipOrderCommand command, Guid requestId)
-        => RunOnceAsync(command, requestId, () => ChangeAsync(
-            command.OrderNumber,
-            order => { order.SetShippedStatus(); return true; },
-            (order, buyer) => new OrderStatusChangedToShippedIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid)));
+        => RunOnceAsync(command, requestId, async () =>
+        {
+            var order = await FindOrderAsync(command.OrderNumber);
+            if (order == null)
+            {
+                return false;
+            }
+
+            order.SetShippedStatus();
+            await TellAsync(order, (order, buyer) => new OrderStatusChangedToShippedIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid));
+            await context.SaveChangesAsync();
+            return true;
+        });
 
     public Task<OrderDraftDTO> CreateOrderDraftAsync(CreateOrderDraftCommand command)
     {
@@ -83,71 +102,64 @@ internal class OrderCommands(
         return Task.FromResult(OrderDraftDTO.FromOrder(order));
     }
 
-    public Task<bool> CancelOrderAsync(int orderNumber)
-        => InTransactionAsync(() => CancelAsync(orderNumber));
-
-    public Task<bool> SetAwaitingValidationAsync(int orderNumber)
-        => InTransactionAsync(() => ChangeAsync(
-            orderNumber,
-            order => order.SetAwaitingValidationStatus(),
-            (order, buyer) => new OrderStatusChangedToAwaitingValidationIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid, StockOf(order))));
-
-    public async Task<bool> SetStockConfirmedAsync(int orderNumber)
-    {
-        // Simulate a work time for confirming the stock, outside of the transaction
-        await Task.Delay(10000);
-        return await InTransactionAsync(() => ChangeAsync(
-            orderNumber,
-            order => order.SetStockConfirmedStatus(),
-            (order, buyer) => new OrderStatusChangedToStockConfirmedIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid)));
-    }
-
-    public async Task<bool> SetStockRejectedAsync(int orderNumber, List<int> rejectedProductIds)
-    {
-        // Simulate a work time for rejecting the stock, outside of the transaction
-        await Task.Delay(10000);
-        return await InTransactionAsync(() => ChangeAsync(orderNumber, order => { order.SetCancelledStatusWhenStockIsRejected(rejectedProductIds); return true; }));
-    }
-
-    public async Task<bool> SetPaidAsync(int orderNumber)
-    {
-        // Simulate a work time for validating the payment, outside of the transaction
-        await Task.Delay(10000);
-        return await InTransactionAsync(() => ChangeAsync(
-            orderNumber,
-            order => order.SetPaidStatus(),
-            (order, buyer) => new OrderStatusChangedToPaidIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid, StockOf(order))));
-    }
-
-    private Task<bool> CancelAsync(int orderNumber)
-        => ChangeAsync(
-            orderNumber,
-            order => { order.SetCancelledStatus(); return true; },
-            (order, buyer) => new OrderStatusChangedToCancelledIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid));
-
-    /// <summary>
-    /// Changes the order and, when the change was made, tells the others about it with the event the status asks for.
-    /// </summary>
-    private async Task<bool> ChangeAsync(int orderNumber, Func<Order, bool> change, Func<Order, Buyer, IntegrationEvent> toEvent = null)
-    {
-        var order = await context.Orders.Include(o => o.OrderItems).SingleOrDefaultAsync(o => o.Id == orderNumber);
-        if (order == null)
+    public Task<bool> StartFulfilmentAsync(int orderNumber)
+        => InTransactionAsync(async () =>
         {
-            return false;
-        }
+            var order = await FindOrderAsync(orderNumber);
+            if (order == null || order.OrderStatus != OrderStatus.Submitted)
+            {
+                return false;
+            }
 
-        if (change(order) && toEvent != null)
+            // The stock was taken when the order was made: what is left is the payment. When it fails the order is
+            // cancelled and gives the stock back, in the same transaction
+            if (!await payments.PayAsync(order.Id))
+            {
+                return await CancelAsync(order);
+            }
+
+            order.SetPaidStatus();
+            await TellAsync(order, (order, buyer) => new OrderStatusChangedToPaidIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid));
+            await context.SaveChangesAsync();
+            return true;
+        });
+
+    // The order that cannot be taken in full is not made: the exception rolls the transaction back, the request with it
+    private async Task TakeStockAsync(Order order)
+    {
+        try
         {
-            OrderingApiTrace.LogOrderStatusUpdated(logger, order.Id, order.OrderStatus);
-            var buyer = await context.Buyers.Include(b => b.PaymentMethods).SingleAsync(b => b.Id == order.BuyerId.Value);
-            await integrationEvents.AddAndSaveEventAsync(toEvent(order, buyer));
+            await stock.TakeAsync(StockOf(order));
         }
-
-        return await SaveAsync();
+        catch (NotEnoughStockException ex)
+        {
+            throw new OrderingDomainException(ex.Message, ex);
+        }
     }
 
-    private static List<OrderStockItem> StockOf(Order order)
-        => [.. order.OrderItems.Select(item => new OrderStockItem(item.ProductId, item.Units))];
+    private async Task<bool> CancelAsync(Order order)
+    {
+        order.SetCancelledStatus();
+        await stock.ReturnAsync(StockOf(order));
+        await TellAsync(order, (order, buyer) => new OrderStatusChangedToCancelledIntegrationEvent(order.Id, order.OrderStatus, buyer.Name, buyer.IdentityGuid));
+        await context.SaveChangesAsync();
+        return true;
+    }
+
+    private Task<Order> FindOrderAsync(int orderNumber)
+        => context.Orders.Include(o => o.OrderItems).SingleOrDefaultAsync(o => o.Id == orderNumber);
+
+    /// <summary>Tells the others that the status of the order changed, with the event the status asks for.</summary>
+    private async Task TellAsync(Order order, Func<Order, Buyer, IntegrationEvent> toEvent)
+    {
+        OrderingApiTrace.LogOrderStatusUpdated(logger, order.Id, order.OrderStatus);
+        var buyer = await context.Buyers.SingleAsync(b => b.Id == order.BuyerId.Value);
+        await integrationEvents.AddAndSaveEventAsync(toEvent(order, buyer));
+    }
+
+    // In the order of the products, so two orders with the same products wait for each other and do not deadlock
+    private static List<StockItem> StockOf(Order order)
+        => [.. order.OrderItems.OrderBy(item => item.ProductId).Select(item => new StockItem(item.ProductId, item.Units))];
 
     /// <summary>
     /// The command is valid before anything is written. The request is recorded in the transaction of the work: when the
@@ -189,12 +201,6 @@ internal class OrderCommands(
     // for the transaction of the first. The lock goes away with the commit or the rollback
     private Task LockBuyerAsync(string identity)
         => context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({identity}, 0))");
-
-    private async Task<bool> SaveAsync()
-    {
-        await context.SaveChangesAsync();
-        return true;
-    }
 
     // The transaction of the caller, when there is one, is the one that counts
     private async Task<bool> InTransactionAsync(Func<Task<bool>> work)
