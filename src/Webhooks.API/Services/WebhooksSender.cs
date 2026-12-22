@@ -2,9 +2,12 @@
 
 internal class WebhooksSender(IHttpClientFactory httpClientFactory, ILogger<WebhooksSender> logger) : IWebhooksSender
 {
+    /// <summary>The client of the hooks: it has no resilience of its own, the table of the deliveries retries.</summary>
+    public const string ClientName = "webhooks";
+
     public async Task<bool> SendAsync(string destUrl, string token, string json, CancellationToken cancellationToken)
     {
-        var client = httpClientFactory.CreateClient();
+        var client = httpClientFactory.CreateClient(ClientName);
         using var request = new HttpRequestMessage()
         {
             RequestUri = new Uri(destUrl, UriKind.Absolute),

@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Webhooks.API.Extensions;
 using Webhooks.API.Model;
 using Webhooks.API.Services;
 
@@ -67,6 +69,62 @@ public class WebhookTests
         var taken = await sender.SendAsync("https://receiver.test/hook", "token", "{}", TestContext.CancellationToken);
 
         Assert.IsFalse(taken);
+    }
+
+    // The host gives every client the standard resilience, which retries a POST: a hook that is refused is posted again and again
+    [TestMethod]
+    public async Task TheStandardResilienceOfTheHostRetriesAPostOfAnotherClient()
+    {
+        var handler = new CountingHandler(HttpStatusCode.InternalServerError);
+        using var provider = HostLikeServices(handler, "another-client");
+
+        using var response = await provider.GetRequiredService<IHttpClientFactory>().CreateClient("another-client")
+            .PostAsync("https://receiver.test/hook", new StringContent("{}"), TestContext.CancellationToken);
+
+        Assert.AreEqual(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.IsGreaterThan(1, handler.Calls);
+    }
+
+    // The worker of the deliveries is the only one that retries a hook
+    [TestMethod]
+    public async Task AHookThatIsRefusedIsPostedOnceAndTheWorkerRetriesIt()
+    {
+        var handler = new CountingHandler(HttpStatusCode.InternalServerError);
+        using var provider = HostLikeServices(handler, WebhooksSender.ClientName);
+
+        var taken = await provider.GetRequiredService<IWebhooksSender>()
+            .SendAsync("https://receiver.test/hook", "token", "{}", TestContext.CancellationToken);
+
+        Assert.IsFalse(taken);
+        Assert.AreEqual(1, handler.Calls);
+    }
+
+    // What the host does for every client, and what the module does for its own, with a handler that counts in place of the network
+    private static ServiceProvider HostLikeServices(CountingHandler handler, string client)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.ConfigureHttpClientDefaults(http => http.AddStandardResilienceHandler(options =>
+        {
+            options.Retry.Delay = TimeSpan.Zero;
+            options.Retry.UseJitter = false;
+        }));
+        services.AddWebhooksSender();
+        services.AddHttpClient(client).ConfigurePrimaryHttpMessageHandler(() => handler);
+        return services.BuildServiceProvider();
+    }
+
+    private sealed class CountingHandler(HttpStatusCode answer) : HttpMessageHandler
+    {
+        private int _calls;
+
+        public int Calls => Volatile.Read(ref _calls);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _calls);
+            return Task.FromResult(new HttpResponseMessage(answer));
+        }
     }
 
     private static WebhooksSender CreateSender(HttpMessageHandler handler)
