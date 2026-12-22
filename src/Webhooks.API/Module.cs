@@ -8,9 +8,6 @@ internal sealed class Module : ModuleBase
 {
     protected override void ConfigureServices(IHostApplicationBuilder builder)
     {
-        builder.AddRabbitMqEventBus("eventbus")
-               .AddSubscription<ProductPriceChangedIntegrationEvent, ProductPriceChangedIntegrationEventHandler>();
-
         builder.Services.AddTransient<IGrantUrlTesterService, GrantUrlTesterService>();
         builder.Services.AddTransient<IWebhooksSender, WebhooksSender>();
 

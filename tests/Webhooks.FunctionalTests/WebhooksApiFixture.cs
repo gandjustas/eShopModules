@@ -29,9 +29,7 @@ public sealed class WebhooksApiFixture : ModularWebApplicationFactory<host::Prog
 
     private readonly IHost _app;
     private readonly IResourceBuilder<PostgresServerResource> _database;
-    private readonly IResourceBuilder<RabbitMQServerResource> _rabbitMq;
     private string _databaseConnectionString = null!;
-    private string _rabbitMqConnectionString = null!;
 
     /// <summary>The clients of the tests: it answers what a test says and remembers what was sent.</summary>
     public RecordingSender Sender { get; } = new();
@@ -49,7 +47,6 @@ public sealed class WebhooksApiFixture : ModularWebApplicationFactory<host::Prog
         _database = appBuilder.AddPostgres("shopdb")
             .WithImage("ankane/pgvector")
             .WithImageTag("latest");
-        _rabbitMq = appBuilder.AddRabbitMQ("eventbus");
         _app = appBuilder.Build();
     }
 
@@ -60,7 +57,6 @@ public sealed class WebhooksApiFixture : ModularWebApplicationFactory<host::Prog
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [$"ConnectionStrings:{_database.Resource.Name}"] = _databaseConnectionString,
-                [$"ConnectionStrings:{_rabbitMq.Resource.Name}"] = _rabbitMqConnectionString,
                 ["Identity:Url"] = "http://identity.test"
             });
         });
@@ -80,7 +76,6 @@ public sealed class WebhooksApiFixture : ModularWebApplicationFactory<host::Prog
     {
         await _app.StartAsync();
         _databaseConnectionString = (await _database.Resource.GetConnectionStringAsync())!;
-        _rabbitMqConnectionString = (await _rabbitMq.Resource.ConnectionStringExpression.GetValueAsync(CancellationToken.None))!;
     }
 
     public override async ValueTask DisposeAsync()

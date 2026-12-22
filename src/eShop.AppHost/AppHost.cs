@@ -7,14 +7,12 @@ builder.AddForwardedHeaders();
 builder.AddAzureContainerAppEnvironment("aca");
 
 var redis = builder.AddRedis("redis");
-var rabbitMq = builder.AddRabbitMQ("eventbus")
-    .WithLifetime(ContainerLifetime.Persistent);
 var postgres = builder.AddPostgres("postgres")
     .WithImage("ankane/pgvector")
     .WithImageTag("latest")
     .WithLifetime(ContainerLifetime.Persistent);
 
-// One database for the host: each module has a schema of its own (catalog, ordering, identity, webhooks), the outbox eventlog
+// One database for the host: each module has a schema of its own (catalog, ordering, identity, webhooks)
 var shopDb = postgres.AddDatabase("shopdb");
 
 var launchProfileName = ShouldUseHttpForEndpoints() ? "http" : "https";
@@ -45,7 +43,6 @@ var webhooksClient = builder.AddDotnetProject("webhooksclient", "../WebhookClien
 webApp
     .WithExternalHttpEndpoints()
     .WithUrls(c => c.Urls.ForEach(u => u.DisplayText = $"Online Store ({u.Endpoint?.EndpointName})"))
-    .WithReference(rabbitMq).WaitFor(rabbitMq)
     .WithEnvironment("IdentityUrl", identityEndpoint)
     // Ports for the mobile clients (ClientApp, HybridApp), apart from the launchSettings profiles; tokens issued
     // on them are checked by the same Identity, so the issuer is among the valid ones

@@ -20,8 +20,6 @@ public static class Extensions
     {
         builder.AddAuthenticationServices();
 
-        builder.AddRabbitMqEventBus("EventBus");
-
         builder.AddShopDatabase();
 
         // Application services
