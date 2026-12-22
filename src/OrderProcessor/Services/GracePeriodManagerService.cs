@@ -1,4 +1,5 @@
-﻿using eShop.EventBus.Abstractions;
+﻿using eShop.Contracts.Ordering;
+using eShop.EventBus.Abstractions;
 using Microsoft.Extensions.Options;
 using eShop.OrderProcessor.Events;
 
@@ -7,8 +8,8 @@ namespace eShop.OrderProcessor.Services
     internal class GracePeriodManagerService(
         IOptions<BackgroundTaskOptions> options,
         IEventBus eventBus,
-        ILogger<GracePeriodManagerService> logger,
-        IGracePeriodOrdersRepository repository) : BackgroundService
+        IOrderingService ordering,
+        ILogger<GracePeriodManagerService> logger) : BackgroundService
     {
         private readonly BackgroundTaskOptions _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
 
@@ -47,9 +48,16 @@ namespace eShop.OrderProcessor.Services
                 logger.LogDebug("Checking confirmed grace period orders");
             }
 
-            var orderIds = await repository.GetConfirmedGracePeriodOrdersAsync(
-                TimeSpan.FromMinutes(_options.GracePeriodTime),
-                cancellationToken);
+            IReadOnlyList<int> orderIds;
+            try
+            {
+                orderIds = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.FromMinutes(_options.GracePeriodTime));
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogError(ex, "The orders after the grace period could not be looked up");
+                return;
+            }
 
             foreach (var orderId in orderIds)
             {
