@@ -23,6 +23,8 @@ public class IdentifiedCommandHandlerTest
 
         _requestManager.ExistAsync(Arg.Any<Guid>())
             .Returns(Task.FromResult(false));
+        _requestManager.TryCreateRequestForCommandAsync<CreateOrderCommand>(Arg.Any<Guid>())
+            .Returns(Task.FromResult(true));
 
         _mediator.Send(Arg.Any<IRequest<bool>>(), default)
             .Returns(Task.FromResult(true));
@@ -58,9 +60,23 @@ public class IdentifiedCommandHandlerTest
     }
 
     [TestMethod]
+    public async Task Handler_sends_no_command_when_another_request_with_the_id_wins_the_race()
+    {
+        _requestManager.ExistAsync(Arg.Any<Guid>()).Returns(Task.FromResult(false));
+        _requestManager.TryCreateRequestForCommandAsync<CreateOrderCommand>(Arg.Any<Guid>()).Returns(Task.FromResult(false));
+
+        var handler = new CreateOrderIdentifiedCommandHandler(_mediator, _requestManager, _loggerMock);
+        var result = await handler.Handle(new IdentifiedCommand<CreateOrderCommand, bool>(FakeOrderRequest(), Guid.NewGuid()), CancellationToken.None);
+
+        Assert.IsTrue(result);
+        await _mediator.DidNotReceive().Send(Arg.Any<IRequest<bool>>(), default);
+    }
+
+    [TestMethod]
     public async Task Handler_throws_the_validation_errors_of_the_command()
     {
         _requestManager.ExistAsync(Arg.Any<Guid>()).Returns(Task.FromResult(false));
+        _requestManager.TryCreateRequestForCommandAsync<CreateOrderCommand>(Arg.Any<Guid>()).Returns(Task.FromResult(true));
         _mediator.Send(Arg.Any<IRequest<bool>>(), default).Returns<Task<bool>>(_ => throw new OrderingDomainException(
             "Command Validation Errors", new FluentValidation.ValidationException("Validation exception", [new FluentValidation.Results.ValidationFailure("City", "'City' must not be empty.")])));
 
@@ -71,15 +87,16 @@ public class IdentifiedCommandHandlerTest
     }
 
     [TestMethod]
-    public async Task Handler_answers_false_when_the_command_fails_for_another_reason()
+    public async Task Handler_throws_when_the_command_fails_for_another_reason_so_the_request_is_not_recorded()
     {
         _requestManager.ExistAsync(Arg.Any<Guid>()).Returns(Task.FromResult(false));
+        _requestManager.TryCreateRequestForCommandAsync<CreateOrderCommand>(Arg.Any<Guid>()).Returns(Task.FromResult(true));
         _mediator.Send(Arg.Any<IRequest<bool>>(), default).Returns<Task<bool>>(_ => throw new InvalidOperationException("The database is down"));
 
         var handler = new CreateOrderIdentifiedCommandHandler(_mediator, _requestManager, _loggerMock);
-        var result = await handler.Handle(new IdentifiedCommand<CreateOrderCommand, bool>(FakeOrderRequest(), Guid.NewGuid()), CancellationToken.None);
 
-        Assert.IsFalse(result);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => handler.Handle(new IdentifiedCommand<CreateOrderCommand, bool>(FakeOrderRequest(), Guid.NewGuid()), CancellationToken.None));
     }
 
     private CreateOrderCommand FakeOrderRequest(Dictionary<string, object> args = null)
