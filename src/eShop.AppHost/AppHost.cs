@@ -28,8 +28,8 @@ redis.WithParentRelationship(webApp);
 // For test use only: the orders of the Playwright tests are paid at once, not after the grace period
 if (ShouldUseHttpForEndpoints())
 {
-    webApp.WithEnvironment("BackgroundTaskOptions__GracePeriodTime", "0")
-          .WithEnvironment("BackgroundTaskOptions__CheckUpdateTime", "1");
+    webApp.WithEnvironment("BackgroundTaskOptions__GracePeriod", "00:00:00")
+          .WithEnvironment("BackgroundTaskOptions__CheckInterval", "00:00:01");
 }
 
 

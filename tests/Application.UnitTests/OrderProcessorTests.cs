@@ -54,7 +54,7 @@ public class OrderProcessorTests
 
     private static GracePeriodManagerService CreateService(IOrderingService ordering)
         => new(
-            Options.Create(new BackgroundTaskOptions { GracePeriodTime = 1, CheckUpdateTime = 30 }),
+            Options.Create(new BackgroundTaskOptions { GracePeriod = TimeSpan.FromMinutes(1), CheckInterval = TimeSpan.FromSeconds(30) }),
             ordering,
             NullLogger<GracePeriodManagerService>.Instance);
 }

@@ -12,7 +12,7 @@ namespace eShop.OrderProcessor.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            var delayTime = TimeSpan.FromSeconds(_options.CheckUpdateTime);
+            var delayTime = _options.CheckInterval;
 
             if (logger.IsEnabled(LogLevel.Debug))
             {
@@ -48,7 +48,7 @@ namespace eShop.OrderProcessor.Services
             IReadOnlyList<int> orderIds;
             try
             {
-                orderIds = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.FromMinutes(_options.GracePeriodTime));
+                orderIds = await ordering.GetOrdersAfterGracePeriodAsync(_options.GracePeriod);
             }
             catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
             {
