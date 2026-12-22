@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection.Extensions;
+using eShop.Contracts.Ordering;
 using FluentValidation;
 
 internal static class Extensions
@@ -10,12 +11,10 @@ internal static class Extensions
         // The DbContext is the host's: it composes the model from the entity configurations of the modules
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IModuleSeeder, OrderingSeed>());
 
-        services.AddTransient<IIdentityService, IdentityService>();
+        services.AddScoped<OrderCommands>();
 
-        services.AddScoped<IOrderCommands, OrderCommands>();
-
-        // The validators of the commands, they are run by OrderCommands (validators based on FluentValidation library)
-        services.AddValidatorsFromAssemblyContaining<CancelOrderCommandValidator>(includeInternalTypes: true);
+        // The order is checked by OrderCommands before anything is written (validators based on FluentValidation library)
+        services.AddSingleton<IValidator<CreateOrderRequest>, CreateOrderRequestValidator>();
 
         services.AddScoped<IOrderQueries, OrderQueries>();
         services.AddScoped<IRequestManager, RequestManager>();

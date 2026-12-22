@@ -10,9 +10,10 @@ using eShop.Ordering.API.Extensions;
 namespace eShop.Ordering.API.Application.Commands;
 
 /// <summary>
-/// What the handlers and the behaviors of the pipeline did, in one place: validate the command, open the
-/// transaction, remember the request id, change the order, commit, and only then send the events.
-/// What the order needs from the others (the stock, the payment) is asked for in the same transaction.
+/// The operations that change the orders. Each one validates what it is given, opens the transaction, remembers the
+/// id of the request in it, changes the order, commits, and only then tells the others. What the order needs from the
+/// others (the stock, the payment) is asked for in the same transaction. A request id is made once: the same id again
+/// is answered as done.
 /// </summary>
 internal class OrderCommands(
     DbContext context,
@@ -22,42 +23,49 @@ internal class OrderCommands(
     IPaymentService payments,
     IWebhookEvents webhooks,
     IRequestManager requests,
-    IServiceProvider services,
-    ILogger<OrderCommands> logger) : IOrderCommands
+    IValidator<CreateOrderRequest> createValidator,
+    ILogger<OrderCommands> logger)
 {
     // What is done once the transaction is committed: the others are told, and a failure there does not undo the order
     private readonly List<Func<Task>> _afterCommit = [];
 
-    public Task<bool> CreateOrderAsync(CreateOrderCommand command, Guid requestId)
-        => RunOnceAsync(command, requestId, async () =>
+    public async Task CreateOrderAsync(CreateOrderRequest request, Guid requestId)
+    {
+        RequireRequestId(requestId);
+        await ValidateAsync(request);
+
+        // The number of the card is kept masked, the rest of it is of no use to the order
+        var cardNumber = request.CardNumber[^4..].PadLeft(request.CardNumber.Length, 'X');
+
+        await RunOnceAsync<CreateOrderRequest>(requestId, async () =>
         {
             // The children of the order are added through the aggregate root, so its invariants hold
-            var address = new Address(command.Street, command.City, command.State, command.Country, command.ZipCode);
+            var address = new Address(request.Street, request.City, request.State, request.Country, request.ZipCode);
             var order = new Order(address);
 
-            foreach (var item in command.OrderItems)
+            foreach (var item in request.Items)
             {
-                order.AddOrderItem(item.ProductId, item.ProductName, item.UnitPrice, item.Discount, item.PictureUrl, item.Units);
+                order.AddOrderItem(item.ProductId, item.ProductName, item.UnitPrice, 0, null, item.Quantity);
             }
 
             await TakeStockAsync(order);
             context.Orders.Add(order);
 
             // The orders of a new buyer that arrive together would all find no buyer and all insert one
-            await LockBuyerAsync(command.UserId);
+            await LockBuyerAsync(request.UserId);
             var buyer = await context.Buyers
                 .Include(b => b.PaymentMethods)
-                .SingleOrDefaultAsync(b => b.IdentityGuid == command.UserId);
+                .SingleOrDefaultAsync(b => b.IdentityGuid == request.UserId);
             var buyerExisted = buyer is not null;
-            buyer ??= new Buyer(command.UserId, command.UserName);
+            buyer ??= new Buyer(request.UserId, request.UserName);
 
             var payment = buyer.VerifyOrAddPaymentMethod(
-                command.CardTypeId != 0 ? command.CardTypeId : 1,
+                request.CardTypeId,
                 $"Payment Method on {DateTime.UtcNow}",
-                command.CardNumber,
-                command.CardSecurityNumber,
-                command.CardHolderName,
-                command.CardExpiration);
+                cardNumber,
+                request.CardSecurityNumber,
+                request.CardHolderName,
+                request.CardExpiration);
 
             if (!buyerExisted)
             {
@@ -70,23 +78,35 @@ internal class OrderCommands(
             await context.SaveChangesAsync();
 
             // The basket is in Redis, it is emptied once the order is certain
-            AfterCommit(() => baskets.DeleteBasketAsync(command.UserId));
+            AfterCommit(() => baskets.DeleteBasketAsync(request.UserId));
             Notify(buyer.IdentityGuid);
             OrderingApiTrace.LogOrderBuyerAndPaymentValidatedOrUpdated(logger, buyer.Id, order.Id);
             return true;
         });
+    }
 
-    public Task<bool> CancelOrderAsync(CancelOrderCommand command, Guid requestId)
-        => RunOnceAsync(command, requestId, async () =>
+    /// <summary>Cancels the order. False when there is no such order.</summary>
+    public Task<bool> CancelOrderAsync(int orderNumber, Guid requestId)
+    {
+        RequireRequestId(requestId);
+        RequireOrderNumber(orderNumber);
+
+        return RunOnceAsync<CancelOrderCommand>(requestId, async () =>
         {
-            var order = await FindOrderAsync(command.OrderNumber);
+            var order = await FindOrderAsync(orderNumber);
             return order != null && await CancelAsync(order);
         });
+    }
 
-    public Task<bool> ShipOrderAsync(ShipOrderCommand command, Guid requestId)
-        => RunOnceAsync(command, requestId, async () =>
+    /// <summary>Ships the order. False when there is no such order.</summary>
+    public Task<bool> ShipOrderAsync(int orderNumber, Guid requestId)
+    {
+        RequireRequestId(requestId);
+        RequireOrderNumber(orderNumber);
+
+        return RunOnceAsync<ShipOrderCommand>(requestId, async () =>
         {
-            var order = await FindOrderAsync(command.OrderNumber);
+            var order = await FindOrderAsync(orderNumber);
             if (order == null)
             {
                 return false;
@@ -99,18 +119,12 @@ internal class OrderCommands(
             await context.SaveChangesAsync();
             return true;
         });
-
-    public Task<OrderDraftDTO> CreateOrderDraftAsync(CreateOrderDraftCommand command)
-    {
-        var order = Order.NewDraft();
-        foreach (var item in command.Items.Select(i => i.ToOrderItemDTO()))
-        {
-            order.AddOrderItem(item.ProductId, item.ProductName, item.UnitPrice, item.Discount, item.PictureUrl, item.Units);
-        }
-
-        return Task.FromResult(OrderDraftDTO.FromOrder(order));
     }
 
+    /// <summary>
+    /// Pays a submitted order: it becomes paid, or cancelled with its stock given back when the payment fails.
+    /// False when the order is not there or is not submitted any more.
+    /// </summary>
     public Task<bool> StartFulfilmentAsync(int orderNumber)
         => InTransactionAsync(async () =>
         {
@@ -210,40 +224,53 @@ internal class OrderCommands(
     private static List<StockItem> StockOf(Order order)
         => [.. order.OrderItems.OrderBy(item => item.ProductId).Select(item => new StockItem(item.ProductId, item.Units))];
 
-    /// <summary>
-    /// The command is valid before anything is written. The request is recorded in the transaction of the work: when the
-    /// work throws, the request goes with it and the same id can be sent again. A request that was made before is answered
-    /// as done, the work is not repeated.
-    /// </summary>
-    private async Task<bool> RunOnceAsync<TCommand>(TCommand command, Guid requestId, Func<Task<bool>> work)
+    private static void RequireRequestId(Guid requestId)
     {
-        await ValidateAsync(command);
-
-        return await InTransactionAsync(async () =>
+        if (requestId == Guid.Empty)
         {
-            if (await requests.ExistAsync(requestId) || !await requests.TryCreateRequestForCommandAsync<TCommand>(requestId))
+            throw new OrderingDomainException("Empty GUID is not valid for request ID");
+        }
+    }
+
+    private static void RequireOrderNumber(int orderNumber)
+    {
+        if (orderNumber == 0)
+        {
+            throw new OrderingDomainException("No orderId found");
+        }
+    }
+
+    /// <summary>
+    /// The request is recorded in the transaction of the work: when the work throws, the request goes with it and the
+    /// same id can be sent again. A request that was made before is answered as done, the work is not repeated. The type
+    /// only names what was asked in the record.
+    /// </summary>
+    private Task<bool> RunOnceAsync<TKind>(Guid requestId, Func<Task<bool>> work)
+        => InTransactionAsync(async () =>
+        {
+            if (await requests.ExistAsync(requestId) || !await requests.TryCreateRequestForCommandAsync<TKind>(requestId))
             {
                 return true;
             }
 
             return await work();
         });
-    }
 
-    private async Task ValidateAsync<TCommand>(TCommand command)
+    // The order is valid before anything is written. The errors are told without the values that were tried: the card is in them
+    private async Task ValidateAsync(CreateOrderRequest request)
     {
-        var failures = new List<FluentValidation.Results.ValidationFailure>();
-        foreach (var validator in services.GetServices<IValidator<TCommand>>())
+        var result = await createValidator.ValidateAsync(request);
+        if (result.IsValid)
         {
-            failures.AddRange((await validator.ValidateAsync(command)).Errors.Where(error => error != null));
+            return;
         }
 
-        if (failures.Count > 0)
-        {
-            logger.LogWarning("Validation errors - {CommandType} - Errors: {@ValidationErrors}", typeof(TCommand).Name, failures);
-            throw new OrderingDomainException(
-                $"Command Validation Errors for type {typeof(TCommand).Name}", new ValidationException("Validation exception", failures));
-        }
+        var errors = result.Errors.Where(error => error != null).ToList();
+        logger.LogWarning("The order is not valid: {Errors}", string.Join("; ", errors.Select(error => $"{error.PropertyName}: {error.ErrorMessage}")));
+
+        throw new OrderingDomainException(
+            string.Join(Environment.NewLine, errors.Select(error => error.ErrorMessage)),
+            new ValidationException("Validation exception", errors));
     }
 
     // The orders of a new buyer that arrive together would all find no buyer and all insert one: the later ones wait here
