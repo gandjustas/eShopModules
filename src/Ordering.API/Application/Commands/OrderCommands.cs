@@ -4,6 +4,7 @@ using eShop.Contracts.Catalog;
 using eShop.Contracts.Ordering;
 using eShop.Contracts.Payment;
 using eShop.Contracts.Webhooks;
+using Microsoft.Extensions.Options;
 using Order = eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order;
 using eShop.Ordering.API.Extensions;
 
@@ -24,6 +25,7 @@ internal class OrderCommands(
     IWebhookEvents webhooks,
     IRequestManager requests,
     IValidator<CreateOrderRequest> createValidator,
+    IOptions<FulfilmentOptions> fulfilment,
     ILogger<OrderCommands> logger)
 {
     // What is done once the transaction is committed: the others are told, and a failure there does not undo the order
@@ -122,24 +124,49 @@ internal class OrderCommands(
     }
 
     /// <summary>
-    /// Pays a submitted order: it becomes paid, or cancelled with its stock given back when the payment fails.
-    /// False when the order is not there or is not submitted any more.
+    /// Pays an order that is submitted: it becomes paid, or cancelled with its stock given back when the payment fails.
+    /// False when the order is not there, is not submitted any more, or is being paid by another worker.
+    /// The gateway is asked outside of any transaction, so a slow gateway holds neither a connection nor a lock, in three steps:
+    /// the order is taken (PaymentPending), the gateway is asked with a key that is the same for the order, and the answer is
+    /// recorded. When the gateway does not answer, or the host stops before the answer is recorded, the order stays
+    /// PaymentPending until its lease ends; a worker then takes it again and asks with the same key, which the gateway
+    /// answers as the same payment.
     /// </summary>
-    public Task<bool> StartFulfilmentAsync(int orderNumber)
-        => InTransactionAsync(async () =>
+    public async Task<bool> StartFulfilmentAsync(int orderNumber)
+    {
+        var taken = await InTransactionAsync(async () =>
         {
-            // Workers that look at the same order at the same time (two instances, a slow look that overlaps the next)
-            // wait here one for another: the first pays, the others find the order paid and leave it
             await LockOrderAsync(orderNumber);
             var order = await FindOrderAsync(orderNumber);
-            if (order == null || order.OrderStatus != OrderStatus.Submitted)
+            if (order == null || !order.StartPayment(DateTime.UtcNow, fulfilment.Value.PaymentLease))
             {
                 return false;
             }
 
-            // The stock was taken when the order was made: what is left is the payment. When it fails the order is
-            // cancelled and gives the stock back, in the same transaction
-            if (!await payments.PayAsync(order.Id))
+            await context.SaveChangesAsync();
+            return true;
+        });
+
+        if (!taken)
+        {
+            return false;
+        }
+
+        var paid = await payments.PayAsync(orderNumber, $"order-{orderNumber}");
+
+        // Another worker may have taken the order after the lease and recorded the payment: the order is read again
+        context.ChangeTracker.Clear();
+        return await InTransactionAsync(async () =>
+        {
+            await LockOrderAsync(orderNumber);
+            var order = await FindOrderAsync(orderNumber);
+            if (order == null || order.OrderStatus != OrderStatus.PaymentPending)
+            {
+                return false;
+            }
+
+            // The stock was taken when the order was made: when the payment failed the order is cancelled and gives it back
+            if (!paid)
             {
                 return await CancelAsync(order);
             }
@@ -151,6 +178,7 @@ internal class OrderCommands(
             await context.SaveChangesAsync();
             return true;
         });
+    }
 
     // The order that cannot be taken in full is not made: the exception rolls the transaction back, the request with it
     private async Task TakeStockAsync(Order order)

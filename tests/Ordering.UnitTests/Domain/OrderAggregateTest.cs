@@ -106,24 +106,59 @@ public class OrderAggregateTest
     }
 
     [TestMethod]
-    public void A_submitted_order_is_paid_once()
+    public void A_submitted_order_is_taken_to_be_paid_once()
     {
-        var order = new Order(new Address("street", "city", "state", "country", "zipcode"));
+        var order = NewOrder();
+        var now = DateTime.UtcNow;
+
+        Assert.IsTrue(order.StartPayment(now, TimeSpan.FromMinutes(2)));
+        Assert.AreEqual(OrderStatus.PaymentPending, order.OrderStatus);
+        Assert.AreEqual(now, order.PaymentStartedAt);
+
+        // Another worker that comes while the payment is under way does not take it
+        Assert.IsFalse(order.StartPayment(now.AddMinutes(1), TimeSpan.FromMinutes(2)));
+        Assert.AreEqual(now, order.PaymentStartedAt);
+    }
+
+    [TestMethod]
+    public void An_order_whose_payment_was_never_recorded_is_taken_again_when_the_lease_has_ended()
+    {
+        var order = NewOrder();
+        var now = DateTime.UtcNow;
+        order.StartPayment(now, TimeSpan.FromMinutes(2));
+
+        Assert.IsTrue(order.StartPayment(now.AddMinutes(3), TimeSpan.FromMinutes(2)));
+        Assert.AreEqual(OrderStatus.PaymentPending, order.OrderStatus);
+        Assert.AreEqual(now.AddMinutes(3), order.PaymentStartedAt);
+    }
+
+    [TestMethod]
+    public void An_order_is_paid_when_the_payment_is_recorded_and_not_before()
+    {
+        var order = NewOrder();
+        Assert.IsFalse(order.SetPaidStatus());
         Assert.AreEqual(OrderStatus.Submitted, order.OrderStatus);
 
+        order.StartPayment(DateTime.UtcNow, TimeSpan.FromMinutes(2));
         Assert.IsTrue(order.SetPaidStatus());
         Assert.AreEqual(OrderStatus.Paid, order.OrderStatus);
 
         Assert.IsFalse(order.SetPaidStatus());
+        Assert.IsFalse(order.StartPayment(DateTime.UtcNow.AddHours(1), TimeSpan.FromMinutes(2)));
     }
 
     [TestMethod]
-    public void A_cancelled_order_cannot_be_paid()
+    public void An_order_whose_payment_is_under_way_can_be_cancelled_and_then_cannot_be_paid()
     {
-        var order = new Order(new Address("street", "city", "state", "country", "zipcode"));
+        var order = NewOrder();
+        order.StartPayment(DateTime.UtcNow, TimeSpan.FromMinutes(2));
+
         order.SetCancelledStatus();
 
-        Assert.IsFalse(order.SetPaidStatus());
         Assert.AreEqual(OrderStatus.Cancelled, order.OrderStatus);
+        Assert.IsFalse(order.SetPaidStatus());
+        Assert.IsFalse(order.StartPayment(DateTime.UtcNow.AddHours(1), TimeSpan.FromMinutes(2)));
     }
+
+    private static Order NewOrder() => new(new Address("street", "city", "state", "country", "zipcode"));
 }

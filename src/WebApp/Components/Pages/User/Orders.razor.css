@@ -128,6 +128,11 @@
     background: var(--color-danger-tint);
 }
 
+.order-status .status.paymentpending {
+    color: var(--color-ink-2);
+    border-color: var(--color-ink-2);
+}
+
 .order-status .status.paid {
     color: var(--color-success);
     border-color: var(--color-success);

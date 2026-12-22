@@ -17,7 +17,7 @@ partial class ShopContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261123135352_DropEventLog";
+    public override string LastMigrationId => "20261123180906_PaymentPending";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -458,6 +458,9 @@ partial class ShopContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("PaymentId")
                     .HasColumnType("integer")
                     .HasColumnName("PaymentMethodId");
+
+                b.Property<DateTime?>("PaymentStartedAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.HasKey("Id");
 

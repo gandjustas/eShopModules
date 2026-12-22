@@ -5,8 +5,10 @@ using eShop.Contracts.Catalog;
 using eShop.Contracts.Ordering;
 using eShop.Contracts.Payment;
 using eShop.Contracts.Webhooks;
+using eShop.Ordering.API.Application;
 using eShop.Ordering.API.Application.Validations;
 using FluentValidation;
+using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 
 // What OrderCommands refuses before it writes anything. The transaction, the stock and the payment need a database,
@@ -25,7 +27,7 @@ public class OrderCommandsTest
         // The tests below end before the transaction would be opened: the context is not touched
         _commands = new OrderCommands(
             _context, _stock, Substitute.For<IBasketService>(), [], Substitute.For<IPaymentService>(), _webhooks, _requests,
-            new CreateOrderRequestValidator(), Substitute.For<ILogger<OrderCommands>>());
+            new CreateOrderRequestValidator(), Options.Create(new FulfilmentOptions()), Substitute.For<ILogger<OrderCommands>>());
     }
 
     [TestMethod]

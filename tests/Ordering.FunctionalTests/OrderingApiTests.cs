@@ -467,7 +467,7 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     }
 
     [Fact]
-    public async Task WhenTheHookCannotBeQueuedTheOrderIsNotPaid()
+    public async Task WhenTheHookCannotBeQueuedThePaymentIsRecordedByTheNextTry()
     {
         const int product = 19;
         var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
@@ -476,7 +476,7 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
         Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(Item(product, quantity: 1)), Guid.NewGuid())).StatusCode);
         var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
 
-        // The payment, the status and the hook are one transaction: when the last fails the others go back
+        // The gateway took the money, the record of it fails: the order is not paid but waits for its payment to be recorded
         _fixture.Webhooks.Fails = true;
         try
         {
@@ -487,11 +487,77 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
             _fixture.Webhooks.Fails = false;
         }
 
-        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Submitted, await StatusOfAsync(orderNumber));
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.PaymentPending, await StatusOfAsync(orderNumber));
         Assert.Equal(stock - 1, await StockOfAsync(product));
+
+        // The lease ends, a worker takes the order again and asks with the same key: the gateway answers the same payment
+        await LetThePaymentLeaseEndAsync(orderNumber);
         Assert.Contains(orderNumber, await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero));
         Assert.True(await ordering.StartFulfilmentAsync(orderNumber));
         Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Paid, await StatusOfAsync(orderNumber));
+        Assert.Equal(2, _fixture.Payment.Keys.Count(key => key == $"order-{orderNumber}"));
+    }
+
+    [Fact]
+    public async Task WhileTheGatewayThinksTheOrderWaitsForItsPaymentAndNothingIsHeldInTheDatabase()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+        var release = new TaskCompletionSource();
+        Task<bool> fulfilment;
+
+        _fixture.Payment.ForgetWhatWasAsked();
+        _fixture.Payment.Hold = release.Task;
+        try
+        {
+            fulfilment = ordering.StartFulfilmentAsync(orderNumber);
+            await _fixture.Payment.Asked.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+            Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.PaymentPending, await StatusOfAsync(orderNumber));
+            Assert.DoesNotContain(orderNumber, await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero));
+            await LockTheRowWithoutWaitingAsync(orderNumber);
+        }
+        finally
+        {
+            release.SetResult();
+            _fixture.Payment.Hold = null;
+        }
+
+        Assert.True(await fulfilment);
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Paid, await StatusOfAsync(orderNumber));
+    }
+
+    [Fact]
+    public async Task AGatewayThatDoesNotAnswerLeavesTheOrderWaitingAndTheNextTryAsksWithTheSameKey()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+
+        _fixture.Payment.Throws = true;
+        try
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => ordering.StartFulfilmentAsync(orderNumber));
+        }
+        finally
+        {
+            _fixture.Payment.Throws = false;
+        }
+
+        // It is not known whether the order was paid: it waits, and nobody takes it before the lease ends
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.PaymentPending, await StatusOfAsync(orderNumber));
+        Assert.False(await ordering.StartFulfilmentAsync(orderNumber));
+        Assert.DoesNotContain(orderNumber, await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero));
+
+        await LetThePaymentLeaseEndAsync(orderNumber);
+        Assert.Contains(orderNumber, await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero));
+        Assert.True(await ordering.StartFulfilmentAsync(orderNumber));
+
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Paid, await StatusOfAsync(orderNumber));
+        Assert.Equal([$"order-{orderNumber}", $"order-{orderNumber}"], _fixture.Payment.Keys.Where(key => key == $"order-{orderNumber}"));
     }
 
     [Fact]
@@ -642,6 +708,28 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
 
         // A new order has not waited an hour yet
         Assert.DoesNotContain(created, await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.FromHours(1)));
+    }
+
+    // The payment started long ago and was never recorded
+    private async Task LetThePaymentLeaseEndAsync(int orderNumber)
+    {
+        using var scope = _webApplicationFactory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        await context.Database.ExecuteSqlAsync($"UPDATE ordering.orders SET \"PaymentStartedAt\" = now() - interval '1 hour' WHERE \"Id\" = {orderNumber}", TestContext.Current.CancellationToken);
+    }
+
+    // Throws when a transaction holds the row of the order
+    private async Task LockTheRowWithoutWaitingAsync(int orderNumber)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        using var scope = _webApplicationFactory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(cancel);
+            await context.Database.ExecuteSqlAsync($"SELECT \"Id\" FROM ordering.orders WHERE \"Id\" = {orderNumber} FOR UPDATE NOWAIT", cancel);
+            await transaction.RollbackAsync(cancel);
+        });
     }
 
     private static OrderItem Item(int productId, int quantity) => new(productId, "Test", 10, quantity);

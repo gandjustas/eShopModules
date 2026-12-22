@@ -12,6 +12,7 @@ internal static class Extensions
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IModuleSeeder, OrderingSeed>());
 
         services.AddScoped<OrderCommands>();
+        services.AddOptions<FulfilmentOptions>().BindConfiguration(nameof(FulfilmentOptions));
 
         // The order is checked by OrderCommands before anything is written (validators based on FluentValidation library)
         services.AddSingleton<IValidator<CreateOrderRequest>, CreateOrderRequestValidator>();
