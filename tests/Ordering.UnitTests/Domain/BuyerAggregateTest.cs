@@ -7,6 +7,12 @@ public class BuyerAggregateTest
     { }
 
     [TestMethod]
+    public void Create_buyer_without_an_identity_throws()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new Buyer(string.Empty, string.Empty));
+    }
+
+    [TestMethod]
     public void Create_buyer_item_success()
     {
         //Arrange    

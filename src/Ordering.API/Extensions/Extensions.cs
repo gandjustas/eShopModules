@@ -22,17 +22,12 @@ internal static class Extensions
                .AddEventBusSubscriptions();
         services.AddTransient<IIdentityService, IdentityService>();
 
-        // Configure mediatR
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssemblyContaining(typeof(eShop.Ordering.API.Module));
+        // MediatR is left for the domain events
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining(typeof(Extensions)));
 
-            cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
-            cfg.AddOpenBehavior(typeof(ValidatorBehavior<,>));
-            cfg.AddOpenBehavior(typeof(TransactionBehavior<,>));
-        });
+        services.AddScoped<IOrderCommands, OrderCommands>();
 
-        // Register the command validators for the validator behavior (validators based on FluentValidation library)
+        // The validators of the commands, they are run by OrderCommands (validators based on FluentValidation library)
         services.AddValidatorsFromAssemblyContaining<CancelOrderCommandValidator>(includeInternalTypes: true);
 
         services.AddScoped<IOrderQueries, OrderQueries>();

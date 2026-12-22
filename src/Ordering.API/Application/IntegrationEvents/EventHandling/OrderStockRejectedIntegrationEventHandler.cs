@@ -1,7 +1,7 @@
 ﻿namespace eShop.Ordering.API.Application.IntegrationEvents.EventHandling;
 
 internal class OrderStockRejectedIntegrationEventHandler(
-    IMediator mediator,
+    IOrderCommands commands,
     ILogger<OrderStockRejectedIntegrationEventHandler> logger) : IIntegrationEventHandler<OrderStockRejectedIntegrationEvent>
 {
     public async Task Handle(OrderStockRejectedIntegrationEvent @event)
@@ -13,15 +13,6 @@ internal class OrderStockRejectedIntegrationEventHandler(
             .Select(c => c.ProductId)
             .ToList();
 
-        var command = new SetStockRejectedOrderStatusCommand(@event.OrderId, orderStockRejectedItems);
-
-        logger.LogInformation(
-            "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            command.GetGenericTypeName(),
-            nameof(command.OrderNumber),
-            command.OrderNumber,
-            command);
-
-        await mediator.Send(command);
+        await commands.SetStockRejectedAsync(@event.OrderId, orderStockRejectedItems);
     }
 }

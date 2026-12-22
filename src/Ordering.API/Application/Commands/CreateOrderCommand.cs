@@ -14,7 +14,6 @@ using eShop.Ordering.API.Extensions;
 
 [DataContract]
 internal class CreateOrderCommand
-    : IRequest<bool>
 {
     [DataMember]
     private readonly List<OrderItemDTO> _orderItems;
