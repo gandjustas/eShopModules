@@ -31,7 +31,7 @@ internal static class OrdersApi
 
         services.Logger.LogInformation(
             "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            command.GetGenericTypeName(),
+            command.GetType().Name,
             nameof(command.OrderNumber),
             command.OrderNumber,
             command);
@@ -66,7 +66,7 @@ internal static class OrdersApi
 
         services.Logger.LogInformation(
             "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            command.GetGenericTypeName(),
+            command.GetType().Name,
             nameof(command.OrderNumber),
             command.OrderNumber,
             command);
@@ -125,7 +125,7 @@ internal static class OrdersApi
     {
         services.Logger.LogInformation(
             "Sending command: {CommandName} - {IdProperty}: {CommandId} ({@Command})",
-            command.GetGenericTypeName(),
+            command.GetType().Name,
             nameof(command.BuyerId),
             command.BuyerId,
             command);
@@ -143,7 +143,7 @@ internal static class OrdersApi
         
         services.Logger.LogInformation(
             "Sending command: {CommandName} - {IdProperty}: {CommandId}",
-            request.GetGenericTypeName(),
+            request.GetType().Name,
             nameof(request.UserId),
             request.UserId); //don't log the request as it has CC number
 
@@ -163,7 +163,7 @@ internal static class OrdersApi
 
             services.Logger.LogInformation(
                 "Sending command: {CommandName} - {IdProperty}: {CommandId}",
-                createOrderCommand.GetGenericTypeName(),
+                createOrderCommand.GetType().Name,
                 nameof(requestId),
                 requestId);
 

@@ -10,6 +10,7 @@ using System.Collections.Concurrent;
 using eShop.Contracts.Basket;
 using eShop.Contracts.Ordering;
 using eShop.Contracts.Payment;
+using eShop.Contracts.Webhooks;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Hosting;
 
@@ -41,6 +42,9 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
     /// <summary>The storefront of the tests: it remembers which buyers were told that an order changed.</summary>
     public RecordingListener Listener { get; } = new();
 
+    /// <summary>The webhooks of the tests: it remembers which hooks were queued.</summary>
+    public RecordingWebhooks Webhooks { get; } = new();
+
     private string _postgresConnectionString;
 
     public OrderingApiFixture()
@@ -71,6 +75,7 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
             services.AddSingleton<IPaymentService>(Payment);
             services.AddSingleton<IBasketService>(Baskets);
             services.AddSingleton<IOrderStatusListener>(Listener);
+            services.AddSingleton<IWebhookEvents>(Webhooks);
         });
         return base.CreateHost(builder);
     }
@@ -122,6 +127,24 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
         public Task<IReadOnlyCollection<BasketQuantity>> GetBasketAsync(string buyerId) => throw new NotSupportedException();
 
         public Task UpdateBasketAsync(string buyerId, IReadOnlyCollection<BasketQuantity> items) => throw new NotSupportedException();
+    }
+
+    public sealed class RecordingWebhooks : IWebhookEvents
+    {
+        public ConcurrentQueue<(string Type, string Payload)> Queued { get; } = new();
+
+        public bool Fails { get; set; }
+
+        public Task EnqueueAsync(string hookType, object payload)
+        {
+            if (Fails)
+            {
+                throw new InvalidOperationException("The hooks cannot be queued");
+            }
+
+            Queued.Enqueue((hookType, System.Text.Json.JsonSerializer.Serialize(payload)));
+            return Task.CompletedTask;
+        }
     }
 
     public sealed class RecordingListener : IOrderStatusListener

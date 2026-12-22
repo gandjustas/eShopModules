@@ -17,7 +17,7 @@ partial class ShopContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261120063442_Initial";
+    public override string LastMigrationId => "20261123134635_WebhookDeliveries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -173,6 +173,56 @@ partial class ShopContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens", "identity");
             });
 
+        modelBuilder.Entity("Webhooks.API.Model.WebhookDelivery", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("DestUrl")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Error")
+                    .HasColumnType("text");
+
+                b.Property<DateTime>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.Property<int>("SubscriptionId")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Token")
+                    .HasColumnType("text");
+
+                b.Property<int>("Type")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Status", "NextAttemptAt");
+
+                b.ToTable("Deliveries", "webhooks");
+            });
+
         modelBuilder.Entity("Webhooks.API.Model.WebhookSubscription", b =>
             {
                 var id = b.Property<int>("Id")
@@ -295,117 +345,6 @@ partial class ShopContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("CatalogType", "catalog");
-            });
-
-        modelBuilder.Entity("eShop.Identity.API.Models.ApplicationUser", b =>
-            {
-                b.Property<string>("Id")
-                    .HasColumnType("text");
-
-                b.Property<int>("AccessFailedCount")
-                    .HasColumnType("integer");
-
-                b.Property<string>("CardHolderName")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("CardNumber")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<int>("CardType")
-                    .HasColumnType("integer");
-
-                b.Property<string>("City")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("ConcurrencyStamp")
-                    .IsConcurrencyToken()
-                    .HasColumnType("text");
-
-                b.Property<string>("Country")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("Email")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<bool>("EmailConfirmed")
-                    .HasColumnType("boolean");
-
-                b.Property<string>("Expiration")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("LastName")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<bool>("LockoutEnabled")
-                    .HasColumnType("boolean");
-
-                b.Property<DateTimeOffset?>("LockoutEnd")
-                    .HasColumnType("timestamp with time zone");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("NormalizedEmail")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<string>("NormalizedUserName")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<string>("PasswordHash")
-                    .HasColumnType("text");
-
-                b.Property<string>("PhoneNumber")
-                    .HasColumnType("text");
-
-                b.Property<bool>("PhoneNumberConfirmed")
-                    .HasColumnType("boolean");
-
-                b.Property<string>("SecurityNumber")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("SecurityStamp")
-                    .HasColumnType("text");
-
-                b.Property<string>("State")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<string>("Street")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.Property<bool>("TwoFactorEnabled")
-                    .HasColumnType("boolean");
-
-                b.Property<string>("UserName")
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)");
-
-                b.Property<string>("ZipCode")
-                    .IsRequired()
-                    .HasColumnType("text");
-
-                b.HasKey("Id");
-
-                b.HasIndex("NormalizedEmail")
-                    .HasDatabaseName("EmailIndex");
-
-                b.HasIndex("NormalizedUserName")
-                    .IsUnique()
-                    .HasDatabaseName("UserNameIndex");
-
-                b.ToTable("AspNetUsers", "identity");
             });
 
         modelBuilder.Entity("eShop.IntegrationEventLogEF.IntegrationEventLogEntry", b =>
@@ -615,6 +554,117 @@ partial class ShopContextModelSnapshot : ModelSnapshot
                 b.ToTable("requests", "ordering");
             });
 
+        modelBuilder.Entity("eShop.ServiceDefaults.ApplicationUser", b =>
+            {
+                b.Property<string>("Id")
+                    .HasColumnType("text");
+
+                b.Property<int>("AccessFailedCount")
+                    .HasColumnType("integer");
+
+                b.Property<string>("CardHolderName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("CardNumber")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<int>("CardType")
+                    .HasColumnType("integer");
+
+                b.Property<string>("City")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("ConcurrencyStamp")
+                    .IsConcurrencyToken()
+                    .HasColumnType("text");
+
+                b.Property<string>("Country")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<bool>("EmailConfirmed")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Expiration")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("LastName")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<bool>("LockoutEnabled")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTimeOffset?>("LockoutEnd")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("NormalizedEmail")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("NormalizedUserName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("PasswordHash")
+                    .HasColumnType("text");
+
+                b.Property<string>("PhoneNumber")
+                    .HasColumnType("text");
+
+                b.Property<bool>("PhoneNumberConfirmed")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("SecurityNumber")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("SecurityStamp")
+                    .HasColumnType("text");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Street")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<bool>("TwoFactorEnabled")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("UserName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
+                b.Property<string>("ZipCode")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Id");
+
+                b.HasIndex("NormalizedEmail")
+                    .HasDatabaseName("EmailIndex");
+
+                b.HasIndex("NormalizedUserName")
+                    .IsUnique()
+                    .HasDatabaseName("UserNameIndex");
+
+                b.ToTable("AspNetUsers", "identity");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
             {
                 b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -626,7 +676,7 @@ partial class ShopContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
             {
-                b.HasOne("eShop.Identity.API.Models.ApplicationUser", null)
+                b.HasOne("eShop.ServiceDefaults.ApplicationUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -635,7 +685,7 @@ partial class ShopContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
             {
-                b.HasOne("eShop.Identity.API.Models.ApplicationUser", null)
+                b.HasOne("eShop.ServiceDefaults.ApplicationUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -650,7 +700,7 @@ partial class ShopContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("eShop.Identity.API.Models.ApplicationUser", null)
+                b.HasOne("eShop.ServiceDefaults.ApplicationUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
@@ -659,7 +709,7 @@ partial class ShopContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
             {
-                b.HasOne("eShop.Identity.API.Models.ApplicationUser", null)
+                b.HasOne("eShop.ServiceDefaults.ApplicationUser", null)
                     .WithMany()
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
