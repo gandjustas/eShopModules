@@ -20,6 +20,8 @@ internal class ValidateOrAddBuyerAggregateWhenOrderStartedDomainEventHandler
     public async Task Handle(OrderStartedDomainEvent domainEvent, CancellationToken cancellationToken)
     {
         var cardTypeId = domainEvent.CardTypeId != 0 ? domainEvent.CardTypeId : 1;
+        // Orders of a new buyer that arrive together would all find no buyer and all insert one
+        await _buyerRepository.LockAsync(domainEvent.UserId);
         var buyer = await _buyerRepository.FindAsync(domainEvent.UserId);
         var buyerExisted = buyer is not null;
 
