@@ -1,4 +1,5 @@
-﻿using FusionModules;
+﻿using eShop.Basket.API.Repositories;
+using FusionModules;
 
 [assembly: HostingStartup(typeof(Basket.API.Module))]
 
@@ -8,7 +9,7 @@ internal sealed class Module : ModuleBase
 {
     protected override void ConfigureServices(IHostApplicationBuilder builder)
     {
-        builder.AddApplicationServices();
+        builder.Services.AddSingleton<IBasketRepository, RedisBasketRepository>();
 
         // The storefront in the same process uses the basket through the contract, not through gRPC
         builder.Services.AddSingleton<eShop.Contracts.Basket.IBasketService, LocalBasketService>();

@@ -6,6 +6,9 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Dotnet;
 using eShop.Tests.Shared;
+using System.Collections.Concurrent;
+using eShop.Contracts.Basket;
+using eShop.Contracts.Ordering;
 using eShop.Contracts.Payment;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Hosting;
@@ -31,6 +34,12 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
 
     /// <summary>The payment of the tests: it goes through unless a test says it does not.</summary>
     public PaymentGate Payment { get; } = new();
+
+    /// <summary>The basket of the tests: it remembers whose basket was emptied.</summary>
+    public RecordingBasket Baskets { get; } = new();
+
+    /// <summary>The storefront of the tests: it remembers which buyers were told that an order changed.</summary>
+    public RecordingListener Listener { get; } = new();
 
     private string _postgresConnectionString;
 
@@ -60,6 +69,8 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
         {
             services.AddSingleton<IStartupFilter>(new AutoAuthorizeStartupFilter());
             services.AddSingleton<IPaymentService>(Payment);
+            services.AddSingleton<IBasketService>(Baskets);
+            services.AddSingleton<IOrderStatusListener>(Listener);
         });
         return base.CreateHost(builder);
     }
@@ -89,6 +100,39 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
         public bool Succeeds { get; set; } = true;
 
         public Task<bool> PayAsync(int orderId) => Task.FromResult(Succeeds);
+    }
+
+    public sealed class RecordingBasket : IBasketService
+    {
+        public ConcurrentQueue<string> Emptied { get; } = new();
+
+        public bool Fails { get; set; }
+
+        public Task DeleteBasketAsync(string buyerId)
+        {
+            if (Fails)
+            {
+                throw new InvalidOperationException("Redis is down");
+            }
+
+            Emptied.Enqueue(buyerId);
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyCollection<BasketQuantity>> GetBasketAsync(string buyerId) => throw new NotSupportedException();
+
+        public Task UpdateBasketAsync(string buyerId, IReadOnlyCollection<BasketQuantity> items) => throw new NotSupportedException();
+    }
+
+    public sealed class RecordingListener : IOrderStatusListener
+    {
+        public ConcurrentQueue<string> Told { get; } = new();
+
+        public Task OrderStatusChangedAsync(string buyerIdentity)
+        {
+            Told.Enqueue(buyerIdentity);
+            return Task.CompletedTask;
+        }
     }
 
     private class AutoAuthorizeStartupFilter : IStartupFilter

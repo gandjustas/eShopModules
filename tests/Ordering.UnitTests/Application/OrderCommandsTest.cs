@@ -1,5 +1,6 @@
 ﻿namespace eShop.Ordering.UnitTests.Application;
 
+using eShop.Contracts.Basket;
 using eShop.Contracts.Catalog;
 using eShop.Contracts.Payment;
 using eShop.Ordering.API.Application.IntegrationEvents;
@@ -24,7 +25,7 @@ public class OrderCommandsTest
         var provider = services.BuildServiceProvider();
 
         // The tests below end before the transaction would be opened: the context is not touched
-        _commands = new OrderCommands(_context, Substitute.For<IStockService>(), Substitute.For<IPaymentService>(), _requests, _integrationEvents, provider, Substitute.For<ILogger<OrderCommands>>());
+        _commands = new OrderCommands(_context, Substitute.For<IStockService>(), Substitute.For<IBasketService>(), [], Substitute.For<IPaymentService>(), _requests, _integrationEvents, provider, Substitute.For<ILogger<OrderCommands>>());
     }
 
     [TestMethod]

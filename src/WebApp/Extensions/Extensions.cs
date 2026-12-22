@@ -1,5 +1,4 @@
 ﻿using eShop.WebApp.Data;
-using eShop.WebApp.Services.OrderStatus.IntegrationEvents;
 using FusionModules;
 using FusionModules.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -21,8 +20,7 @@ public static class Extensions
     {
         builder.AddAuthenticationServices();
 
-        builder.AddRabbitMqEventBus("EventBus")
-               .AddEventBusSubscriptions();
+        builder.AddRabbitMqEventBus("EventBus");
 
         builder.AddShopDatabase();
 
@@ -32,6 +30,7 @@ public static class Extensions
         builder.Services.AddScoped<BasketService>();
         builder.Services.AddScoped<OrderingService>();
         builder.Services.AddSingleton<OrderStatusNotificationService>();
+        builder.Services.AddSingleton<eShop.Contracts.Ordering.IOrderStatusListener, eShop.WebApp.Services.OrderStatus.OrderStatusListener>();
         builder.Services.AddSingleton<IProductImageUrlProvider, ProductImageUrlProvider>();
         builder.AddAIServices();
     }
@@ -76,14 +75,6 @@ public static class Extensions
                 await seeder.SeedAsync();
             }
         });
-    }
-
-    public static void AddEventBusSubscriptions(this IEventBusBuilder eventBus)
-    {
-        eventBus.AddSubscription<OrderStatusChangedToPaidIntegrationEvent, OrderStatusChangedToPaidIntegrationEventHandler>();
-        eventBus.AddSubscription<OrderStatusChangedToShippedIntegrationEvent, OrderStatusChangedToShippedIntegrationEventHandler>();
-        eventBus.AddSubscription<OrderStatusChangedToCancelledIntegrationEvent, OrderStatusChangedToCancelledIntegrationEventHandler>();
-        eventBus.AddSubscription<OrderStatusChangedToSubmittedIntegrationEvent, OrderStatusChangedToSubmittedIntegrationEventHandler>();
     }
 
     public static void AddAuthenticationServices(this IHostApplicationBuilder builder)

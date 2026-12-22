@@ -1,8 +1,6 @@
 ﻿using System.Security.Claims;
 using eShop.Basket.API.Repositories;
 using eShop.Basket.API.Grpc;
-using eShop.Basket.API.IntegrationEvents.EventHandling;
-using eShop.Basket.API.IntegrationEvents.EventHandling.Events;
 using eShop.Basket.API.Model;
 using eShop.Basket.UnitTests.Helpers;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -122,19 +120,6 @@ public class BasketServiceTests
         var service = new BasketService(repository, NullLogger<BasketService>.Instance);
 
         await service.DeleteBasket(new DeleteBasketRequest(), CreateContext("buyer-1"));
-
-        await repository.Received(1).DeleteBasketAsync("buyer-1");
-    }
-
-    [TestMethod]
-    public async Task OrderStartedEventRemovesUsersBasket()
-    {
-        var repository = Substitute.For<IBasketRepository>();
-        var handler = new OrderStartedIntegrationEventHandler(
-            repository,
-            NullLogger<OrderStartedIntegrationEventHandler>.Instance);
-
-        await handler.Handle(new OrderStartedIntegrationEvent("buyer-1"));
 
         await repository.Received(1).DeleteBasketAsync("buyer-1");
     }

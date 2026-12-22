@@ -379,6 +379,67 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     }
 
     [Fact]
+    public async Task AfterTheCommitTheBasketOfTheBuyerIsEmptiedAndTheBuyerIsTold()
+    {
+        var user = Guid.NewGuid().ToString();
+
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest() with { UserId = user }, Guid.NewGuid())).StatusCode);
+
+        Assert.Contains(user, _fixture.Baskets.Emptied);
+        Assert.Contains(user, _fixture.Listener.Told);
+    }
+
+    [Fact]
+    public async Task AnOrderThatIsNotMadeLeavesTheBasketAndTellsNoOne()
+    {
+        var user = Guid.NewGuid().ToString();
+
+        var response = await PostOrderAsync(ValidOrderRequest() with { UserId = user, CardExpiration = DateTime.UtcNow.AddYears(-1) }, Guid.NewGuid());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.DoesNotContain(user, _fixture.Baskets.Emptied);
+        Assert.DoesNotContain(user, _fixture.Listener.Told);
+    }
+
+    [Fact]
+    public async Task AFailingBasketDoesNotUndoTheOrder()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var user = Guid.NewGuid().ToString();
+
+        _fixture.Baskets.Fails = true;
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest() with { UserId = user }, Guid.NewGuid())).StatusCode);
+        }
+        finally
+        {
+            _fixture.Baskets.Fails = false;
+        }
+
+        Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+        Assert.DoesNotContain(user, _fixture.Baskets.Emptied);
+        // The buyer is told all the same
+        Assert.Contains(user, _fixture.Listener.Told);
+    }
+
+    [Fact]
+    public async Task TheBuyerIsToldAgainWhenTheOrderIsPaid()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var user = Guid.NewGuid().ToString();
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest() with { UserId = user }, Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+        Assert.Equal(1, _fixture.Listener.Told.Count(told => told == user));
+
+        Assert.True(await ordering.StartFulfilmentAsync(orderNumber));
+
+        Assert.Equal(2, _fixture.Listener.Told.Count(told => told == user));
+    }
+
+    [Fact]
     public async Task ConcurrentFirstOrdersOfANewBuyerAreAllCreatedWithASingleBuyer()
     {
         const int orders = 8;
