@@ -1,38 +1,17 @@
-﻿extern alias host;
-
-using FusionModules.Testing;
-using Microsoft.AspNetCore.Hosting;
-using Aspire.Hosting;
-using Aspire.Hosting.ApplicationModel;
-using Aspire.Hosting.Dotnet;
-using eShop.Tests.Shared;
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using eShop.Contracts.Basket;
 using eShop.Contracts.Ordering;
 using eShop.Contracts.Payment;
 using eShop.Contracts.Webhooks;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Hosting;
+using eShop.Testing;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace eShop.Ordering.FunctionalTests;
 
-public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Program>, IAsyncLifetime
+public sealed class OrderingApiFixture : ShopApiFixture
 {
-    // The host is WebApp: its start needs what the deployment gave it.
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        builder
-            .UseSetting("IdentityUrl", "http://localhost")
-            .UseSetting("CallBackUrl", "http://localhost");
-        // The host has one module, so the storefront services that need the other modules cannot be built
-        builder.UseDefaultServiceProvider(options => options.ValidateOnBuild = false);
-        base.ConfigureWebHost(builder);
-    }
-
-    private readonly IHost _app;
-
-    public IResourceBuilder<PostgresServerResource> Postgres { get; private set; }
-
     /// <summary>The payment of the tests: it goes through unless a test says it does not.</summary>
     public PaymentGate Payment { get; } = new();
 
@@ -45,59 +24,18 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
     /// <summary>The webhooks of the tests: it remembers which hooks were queued.</summary>
     public RecordingWebhooks Webhooks { get; } = new();
 
-    private string _postgresConnectionString;
-
     public OrderingApiFixture()
         : base("Ordering.API", "Catalog.API")
     {
-        var options = new DistributedApplicationOptions { AssemblyName = typeof(OrderingApiFixture).Assembly.FullName, DisableDashboard = true };
-        var appBuilder = DistributedApplication.CreateBuilder(options);
-        // The migrations of the shared database create the vector extension of the catalog
-        Postgres = appBuilder.AddPostgres("shopdb")
-            .WithImage("ankane/pgvector")
-            .WithImageTag("latest");
-        _app = appBuilder.Build();
     }
 
-    protected override IHost CreateHost(IHostBuilder builder)
+    protected override void ConfigureTestServices(IServiceCollection services)
     {
-        builder.ConfigureHostConfiguration(config =>
-        {
-            config.AddInMemoryCollection(new Dictionary<string, string>
-            {
-                { $"ConnectionStrings:{Postgres.Resource.Name}", _postgresConnectionString },
-                { "Identity:Url", "http://identity.test" }
-            });
-        });
-        builder.ConfigureServices(services =>
-        {
-            services.AddSingleton<IStartupFilter>(new AutoAuthorizeStartupFilter());
-            services.AddSingleton<IPaymentService>(Payment);
-            services.AddSingleton<IBasketService>(Baskets);
-            services.AddSingleton<IOrderStatusListener>(Listener);
-            services.AddSingleton<IWebhookEvents>(Webhooks);
-        });
-        return base.CreateHost(builder);
-    }
-
-    public new async Task DisposeAsync()
-    {
-        await base.DisposeAsync();
-        await _app.StopAsync();
-        if (_app is IAsyncDisposable asyncDisposable)
-        {
-            await asyncDisposable.DisposeAsync().ConfigureAwait(false);
-        }
-        else
-        {
-            _app.Dispose();
-        }
-    }
-
-    public async ValueTask InitializeAsync()
-    {
-        await _app.StartAsync();
-        _postgresConnectionString = await Postgres.Resource.GetConnectionStringAsync();
+        services.AddSingleton<IStartupFilter>(new AutoAuthorizeStartupFilter());
+        services.AddSingleton<IPaymentService>(Payment);
+        services.AddSingleton<IBasketService>(Baskets);
+        services.AddSingleton<IOrderStatusListener>(Listener);
+        services.AddSingleton<IWebhookEvents>(Webhooks);
     }
 
     public sealed class PaymentGate : IPaymentService
