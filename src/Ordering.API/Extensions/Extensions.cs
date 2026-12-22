@@ -8,8 +8,6 @@ internal static class Extensions
         var services = builder.Services;
         
         // The DbContext is the host's: it composes the model from the entity configurations of the modules
-        services.AddScoped<OrderingUnitOfWork>();
-        services.AddScoped<eShop.Ordering.Domain.Seedwork.IUnitOfWork>(sp => sp.GetRequiredService<OrderingUnitOfWork>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IModuleSeeder, OrderingSeed>());
 
         // Add the integration services that consume the DbContext
@@ -28,8 +26,6 @@ internal static class Extensions
         services.AddValidatorsFromAssemblyContaining<CancelOrderCommandValidator>(includeInternalTypes: true);
 
         services.AddScoped<IOrderQueries, OrderQueries>();
-        services.AddScoped<IBuyerRepository, BuyerRepository>();
-        services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IRequestManager, RequestManager>();
     }
 
