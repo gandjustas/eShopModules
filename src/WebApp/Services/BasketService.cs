@@ -14,6 +14,9 @@ public class BasketService(IBasketService basket, AuthenticationStateProvider au
     public async Task DeleteBasketAsync()
         => await basket.DeleteBasketAsync(await BuyerIdAsync());
 
+    public async Task AddItemAsync(int productId, int quantity)
+        => await basket.AddItemAsync(await BuyerIdAsync(), productId, quantity);
+
     public async Task UpdateBasketAsync(IReadOnlyCollection<BasketQuantity> items)
         => await basket.UpdateBasketAsync(await BuyerIdAsync(), items);
 
