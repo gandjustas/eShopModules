@@ -7,8 +7,12 @@ using System.Text.Json;
 using Asp.Versioning;
 using Asp.Versioning.Http;
 using eShop.Catalog.API.Model;
+using eShop.Contracts.Catalog;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using CatalogBrand = eShop.Catalog.API.Model.CatalogBrand;
+using CatalogItem = eShop.Catalog.API.Model.CatalogItem;
 
 namespace eShop.Catalog.FunctionalTests;
 
@@ -505,5 +509,126 @@ public sealed class CatalogApiTests : IClassFixture<CatalogApiFixture>
             TestContext.Current.CancellationToken);
         Assert.Empty(result!.Data);
         Assert.Equal(1000, result.PageIndex);
+    }
+
+    [Fact]
+    public async Task Two_orders_for_the_last_unit_cannot_both_take_it()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var productId = await AddProductAsync(900001, stock: 1);
+        var items = new[] { new StockItem(productId, 1) };
+
+        // The first order takes the unit and holds the row until it is told to commit
+        var taken = new TaskCompletionSource();
+        var mayCommit = new TaskCompletionSource();
+        var first = InTransactionAsync(async stock =>
+        {
+            await stock.TakeAsync(items);
+            taken.SetResult();
+            await mayCommit.Task;
+        });
+        await taken.Task;
+
+        // The second one waits for the row and finds the stock empty
+        var second = InTransactionAsync(stock => stock.TakeAsync(items));
+        await Task.Delay(500, cancel);
+        Assert.False(second.IsCompleted);
+
+        mayCommit.SetResult();
+        await first;
+        var failure = await Assert.ThrowsAsync<NotEnoughStockException>(() => second);
+
+        Assert.Equal(productId, failure.ProductId);
+        Assert.Equal(0, await StockOfAsync(productId));
+    }
+
+    [Fact]
+    public async Task Taking_more_than_there_is_fails_and_takes_nothing()
+    {
+        var plenty = await AddProductAsync(900002, stock: 5);
+        var scarce = await AddProductAsync(900003, stock: 1);
+
+        // The first of the items would be taken, the second cannot: the transaction of the order rolls both back
+        await Assert.ThrowsAsync<NotEnoughStockException>(() => InTransactionAsync(
+            stock => stock.TakeAsync([new StockItem(plenty, 2), new StockItem(scarce, 2)])));
+
+        Assert.Equal(5, await StockOfAsync(plenty));
+        Assert.Equal(1, await StockOfAsync(scarce));
+    }
+
+    [Fact]
+    public async Task What_is_taken_is_kept_by_the_commit_and_given_back_by_the_return()
+    {
+        var productId = await AddProductAsync(900004, stock: 10);
+        var items = new[] { new StockItem(productId, 4) };
+
+        await InTransactionAsync(stock => stock.TakeAsync(items));
+        Assert.Equal(6, await StockOfAsync(productId));
+
+        await InTransactionAsync(stock => stock.ReturnAsync(items));
+        Assert.Equal(10, await StockOfAsync(productId));
+    }
+
+    [Fact]
+    public async Task What_is_taken_goes_back_when_the_transaction_is_rolled_back()
+    {
+        var productId = await AddProductAsync(900005, stock: 3);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => InTransactionAsync(async stock =>
+        {
+            await stock.TakeAsync([new StockItem(productId, 2)]);
+            throw new InvalidOperationException("The order fails after the stock was taken");
+        }));
+
+        Assert.Equal(3, await StockOfAsync(productId));
+    }
+
+    [Fact]
+    public async Task Missing_are_the_products_that_have_less_than_asked_and_not_the_ones_that_are_not_there()
+    {
+        var enough = await AddProductAsync(900006, stock: 2);
+        var scarce = await AddProductAsync(900007, stock: 1);
+
+        await using var scope = _webApplicationFactory.Services.CreateAsyncScope();
+        var missing = await scope.ServiceProvider.GetRequiredService<IStockService>()
+            .FindMissingAsync([new StockItem(enough, 2), new StockItem(scarce, 2), new StockItem(999999, 1)]);
+
+        Assert.Equal([scarce], missing);
+    }
+
+    private async Task<int> AddProductAsync(int id, int stock)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        return await InScopeAsync(async context =>
+        {
+            var item = new CatalogItem($"Stock test {id}") { Id = id, Description = "x", Price = 1, PictureFileName = "x.png", CatalogTypeId = 1, CatalogBrandId = 1, AvailableStock = stock };
+            context.Set<CatalogItem>().Add(item);
+            await context.SaveChangesAsync(cancel);
+            return item.Id;
+        });
+    }
+
+    private Task<int> StockOfAsync(int productId)
+        => InScopeAsync(context => context.Set<CatalogItem>().AsNoTracking().Where(item => item.Id == productId).Select(item => item.AvailableStock).SingleAsync(TestContext.Current.CancellationToken));
+
+    // Like the commands of Ordering do it: the transaction in the execution strategy, and the stock of the same scope
+    private async Task InTransactionAsync(Func<IStockService, Task> action)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var scope = _webApplicationFactory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+
+        await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(cancel);
+            await action(scope.ServiceProvider.GetRequiredService<IStockService>());
+            await transaction.CommitAsync(cancel);
+        });
+    }
+
+    private async Task<T> InScopeAsync<T>(Func<DbContext, Task<T>> action)
+    {
+        await using var scope = _webApplicationFactory.Services.CreateAsyncScope();
+        return await action(scope.ServiceProvider.GetRequiredService<DbContext>());
     }
 }
