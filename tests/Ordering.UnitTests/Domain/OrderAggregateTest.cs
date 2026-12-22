@@ -106,73 +106,18 @@ public class OrderAggregateTest
     }
 
     [TestMethod]
-    public void Add_new_Order_raises_new_event()
+    public void Status_changes_that_depend_on_the_status_say_whether_they_changed_it()
     {
-        //Arrange
-        var street = "fakeStreet";
-        var city = "FakeCity";
-        var state = "fakeState";
-        var country = "fakeCountry";
-        var zipcode = "FakeZipCode";
-        var cardTypeId = 5;
-        var cardNumber = "12";
-        var cardSecurityNumber = "123";
-        var cardHolderName = "FakeName";
-        var cardExpiration = DateTime.UtcNow.AddYears(1);
-        var expectedResult = 1;
+        var order = new Order(new Address("street", "city", "state", "country", "zipcode"));
 
-        //Act 
-        var fakeOrder = new Order("1", "fakeName", new Address(street, city, state, country, zipcode), cardTypeId, cardNumber, cardSecurityNumber, cardHolderName, cardExpiration);
+        Assert.IsFalse(order.SetStockConfirmedStatus());
+        Assert.IsFalse(order.SetPaidStatus());
+        Assert.AreEqual(OrderStatus.Submitted, order.OrderStatus);
 
-        //Assert
-        Assert.HasCount(expectedResult, fakeOrder.DomainEvents);
-    }
-
-    [TestMethod]
-    public void Add_event_Order_explicitly_raises_new_event()
-    {
-        //Arrange   
-        var street = "fakeStreet";
-        var city = "FakeCity";
-        var state = "fakeState";
-        var country = "fakeCountry";
-        var zipcode = "FakeZipCode";
-        var cardTypeId = 5;
-        var cardNumber = "12";
-        var cardSecurityNumber = "123";
-        var cardHolderName = "FakeName";
-        var cardExpiration = DateTime.UtcNow.AddYears(1);
-        var expectedResult = 2;
-
-        //Act 
-        var fakeOrder = new Order("1", "fakeName", new Address(street, city, state, country, zipcode), cardTypeId, cardNumber, cardSecurityNumber, cardHolderName, cardExpiration);
-        fakeOrder.AddDomainEvent(new OrderStartedDomainEvent(fakeOrder, "fakeName", "1", cardTypeId, cardNumber, cardSecurityNumber, cardHolderName, cardExpiration));
-        //Assert
-        Assert.HasCount(expectedResult, fakeOrder.DomainEvents);
-    }
-
-    [TestMethod]
-    public void Remove_event_Order_explicitly()
-    {
-        //Arrange    
-        var street = "fakeStreet";
-        var city = "FakeCity";
-        var state = "fakeState";
-        var country = "fakeCountry";
-        var zipcode = "FakeZipCode";
-        var cardTypeId = 5;
-        var cardNumber = "12";
-        var cardSecurityNumber = "123";
-        var cardHolderName = "FakeName";
-        var cardExpiration = DateTime.UtcNow.AddYears(1);
-        var fakeOrder = new Order("1", "fakeName", new Address(street, city, state, country, zipcode), cardTypeId, cardNumber, cardSecurityNumber, cardHolderName, cardExpiration);
-        var @fakeEvent = new OrderStartedDomainEvent(fakeOrder, "1", "fakeName", cardTypeId, cardNumber, cardSecurityNumber, cardHolderName, cardExpiration);
-        var expectedResult = 1;
-
-        //Act         
-        fakeOrder.AddDomainEvent(@fakeEvent);
-        fakeOrder.RemoveDomainEvent(@fakeEvent);
-        //Assert
-        Assert.HasCount(expectedResult, fakeOrder.DomainEvents);
+        Assert.IsTrue(order.SetAwaitingValidationStatus());
+        Assert.IsFalse(order.SetAwaitingValidationStatus());
+        Assert.IsTrue(order.SetStockConfirmedStatus());
+        Assert.IsTrue(order.SetPaidStatus());
+        Assert.AreEqual(OrderStatus.Paid, order.OrderStatus);
     }
 }

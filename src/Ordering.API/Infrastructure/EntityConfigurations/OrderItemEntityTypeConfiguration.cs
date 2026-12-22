@@ -12,8 +12,6 @@ class OrderItemEntityTypeConfiguration
     {
         orderItemConfiguration.ToTable("orderItems", Schema.Ordering);
 
-        orderItemConfiguration.Ignore(b => b.DomainEvents);
-
         orderItemConfiguration.Property(o => o.Id)
             .UseHiLo("orderitemseq", Schema.Ordering);
 

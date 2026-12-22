@@ -86,8 +86,6 @@
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
     <PackageVersion Include="IdentityModel" Version="7.0.0" />
     <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
-    <!-- Before license change -->
-    <PackageVersion Include="MediatR" Version="13.1.0" />
     <PackageVersion Include="FusionModules.EntityFrameworkCore" Version="0.23.0" />
     <PackageVersion Include="FusionModules.Testing" Version="0.23.0" />
   </ItemGroup>

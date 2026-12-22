@@ -244,6 +244,36 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     }
 
     [Fact]
+    public async Task TheBuyerAndTheCardOfAnOrderAreKeptAndTheNextOrderOfTheBuyerReusesThem()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        var user = Guid.NewGuid().ToString();
+        // A whole day, so it is the same after the trip through the database
+        var request = ValidOrderRequest() with { UserId = user, CardExpiration = DateTime.UtcNow.Date.AddYears(1) };
+
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(request, Guid.NewGuid())).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(request, Guid.NewGuid())).StatusCode);
+        var created = (await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before).ToList();
+        Assert.Equal(2, created.Count);
+
+        using var scope = _webApplicationFactory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var buyer = await context.Set<eShop.Ordering.Domain.AggregatesModel.BuyerAggregate.Buyer>()
+            .Include(b => b.PaymentMethods)
+            .SingleAsync(b => b.IdentityGuid == user, TestContext.Current.CancellationToken);
+        var payment = Assert.Single(buyer.PaymentMethods);
+        var orders = await context.Set<eShop.Ordering.Domain.AggregatesModel.OrderAggregate.Order>()
+            .Where(o => created.Contains(o.Id))
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.All(orders, order =>
+        {
+            Assert.Equal(buyer.Id, order.BuyerId);
+            Assert.Equal(payment.Id, order.PaymentId);
+        });
+    }
+
+    [Fact]
     public async Task ConcurrentFirstOrdersOfANewBuyerAreAllCreatedWithASingleBuyer()
     {
         const int orders = 8;

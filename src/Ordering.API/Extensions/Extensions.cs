@@ -22,9 +22,6 @@ internal static class Extensions
                .AddEventBusSubscriptions();
         services.AddTransient<IIdentityService, IdentityService>();
 
-        // MediatR is left for the domain events
-        services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining(typeof(Extensions)));
-
         services.AddScoped<IOrderCommands, OrderCommands>();
 
         // The validators of the commands, they are run by OrderCommands (validators based on FluentValidation library)

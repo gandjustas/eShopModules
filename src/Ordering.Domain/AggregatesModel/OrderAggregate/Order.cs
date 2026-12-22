@@ -49,19 +49,13 @@ public class Order
         _isDraft = false;
     }
 
-    public Order(string userId, string userName, Address address, int cardTypeId, string cardNumber, string cardSecurityNumber,
-            string cardHolderName, DateTime cardExpiration, int? buyerId = null, int? paymentMethodId = null) : this()
+    public Order(Address address, int? buyerId = null, int? paymentMethodId = null) : this()
     {
         BuyerId = buyerId;
         PaymentId = paymentMethodId;
         OrderStatus = OrderStatus.Submitted;
         OrderDate = DateTime.UtcNow;
         Address = address;
-
-        // Add the OrderStarterDomainEvent to the domain events collection 
-        // to be raised/dispatched when committing changes into the Database [ After DbContext.SaveChanges() ]
-        AddOrderStartedDomainEvent(userId, userName, cardTypeId, cardNumber,
-                                    cardSecurityNumber, cardHolderName, cardExpiration);
     }
 
     // DDD Patterns comment
@@ -96,35 +90,40 @@ public class Order
         PaymentId = paymentId;
     }
     
-    public void SetAwaitingValidationStatus()
+    // The status changes that depend on where the order is answer whether they changed it
+    public bool SetAwaitingValidationStatus()
     {
-        if (OrderStatus == OrderStatus.Submitted)
+        if (OrderStatus != OrderStatus.Submitted)
         {
-            AddDomainEvent(new OrderStatusChangedToAwaitingValidationDomainEvent(Id, _orderItems));
-            OrderStatus = OrderStatus.AwaitingValidation;
+            return false;
         }
+
+        OrderStatus = OrderStatus.AwaitingValidation;
+        return true;
     }
 
-    public void SetStockConfirmedStatus()
+    public bool SetStockConfirmedStatus()
     {
-        if (OrderStatus == OrderStatus.AwaitingValidation)
+        if (OrderStatus != OrderStatus.AwaitingValidation)
         {
-            AddDomainEvent(new OrderStatusChangedToStockConfirmedDomainEvent(Id));
-
-            OrderStatus = OrderStatus.StockConfirmed;
-            Description = "All the items were confirmed with available stock.";
+            return false;
         }
+
+        OrderStatus = OrderStatus.StockConfirmed;
+        Description = "All the items were confirmed with available stock.";
+        return true;
     }
 
-    public void SetPaidStatus()
+    public bool SetPaidStatus()
     {
-        if (OrderStatus == OrderStatus.StockConfirmed)
+        if (OrderStatus != OrderStatus.StockConfirmed)
         {
-            AddDomainEvent(new OrderStatusChangedToPaidDomainEvent(Id, OrderItems));
-
-            OrderStatus = OrderStatus.Paid;
-            Description = "The payment was performed at a simulated \"American Bank checking bank account ending on XX35071\"";
+            return false;
         }
+
+        OrderStatus = OrderStatus.Paid;
+        Description = "The payment was performed at a simulated \"American Bank checking bank account ending on XX35071\"";
+        return true;
     }
 
     public void SetShippedStatus()
@@ -136,7 +135,6 @@ public class Order
 
         OrderStatus = OrderStatus.Shipped;
         Description = "The order was shipped.";
-        AddDomainEvent(new OrderShippedDomainEvent(this));
     }
 
     public void SetCancelledStatus()
@@ -149,7 +147,6 @@ public class Order
 
         OrderStatus = OrderStatus.Cancelled;
         Description = "The order was cancelled.";
-        AddDomainEvent(new OrderCancelledDomainEvent(this));
     }
 
     public void SetCancelledStatusWhenStockIsRejected(IEnumerable<int> orderStockRejectedItems)
@@ -165,16 +162,6 @@ public class Order
             var itemsStockRejectedDescription = string.Join(", ", itemsStockRejectedProductNames);
             Description = $"The product items don't have stock: ({itemsStockRejectedDescription}).";
         }
-    }
-
-    private void AddOrderStartedDomainEvent(string userId, string userName, int cardTypeId, string cardNumber,
-            string cardSecurityNumber, string cardHolderName, DateTime cardExpiration)
-    {
-        var orderStartedDomainEvent = new OrderStartedDomainEvent(this, userId, userName, cardTypeId,
-                                                                    cardNumber, cardSecurityNumber,
-                                                                    cardHolderName, cardExpiration);
-
-        this.AddDomainEvent(orderStartedDomainEvent);
     }
 
     private void StatusChangeException(OrderStatus orderStatusToChange)

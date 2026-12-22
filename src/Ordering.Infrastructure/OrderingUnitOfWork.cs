@@ -1,10 +1,9 @@
 ﻿namespace eShop.Ordering.Infrastructure;
 
 /// <summary>
-/// The unit of work of the ordering aggregates over the DbContext of the host: dispatches the domain events
-/// before saving and owns the transaction that spans one command.
+/// The unit of work of the ordering aggregates over the DbContext of the host: owns the transaction that spans one command.
 /// </summary>
-public class OrderingUnitOfWork(DbContext context, IMediator mediator) : IUnitOfWork
+public class OrderingUnitOfWork(DbContext context) : IUnitOfWork
 {
     private IDbContextTransaction _currentTransaction;
 
@@ -19,16 +18,6 @@ public class OrderingUnitOfWork(DbContext context, IMediator mediator) : IUnitOf
 
     public async Task<bool> SaveEntitiesAsync(CancellationToken cancellationToken = default)
     {
-        // Dispatch Domain Events collection.
-        // Choices:
-        // A) Right BEFORE committing data (EF SaveChanges) into the DB will make a single transaction including
-        // side effects from the domain event handlers which are using the same DbContext with "InstancePerLifetimeScope" or "scoped" lifetime
-        // B) Right AFTER committing data (EF SaveChanges) into the DB will make multiple transactions.
-        // You will need to handle eventual consistency and compensatory actions in case of failures in any of the Handlers.
-        await mediator.DispatchDomainEventsAsync(Context);
-
-        // After executing this line all the changes (from the Command Handler and Domain Event Handlers)
-        // performed through the DbContext will be committed
         _ = await Context.SaveChangesAsync(cancellationToken);
 
         return true;

@@ -12,8 +12,6 @@ class PaymentMethodEntityTypeConfiguration
     {
         paymentConfiguration.ToTable("paymentmethods", Schema.Ordering);
 
-        paymentConfiguration.Ignore(b => b.DomainEvents);
-
         paymentConfiguration.Property(b => b.Id)
             .UseHiLo("paymentseq", Schema.Ordering);
 
