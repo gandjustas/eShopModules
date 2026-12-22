@@ -496,3 +496,6 @@ $RECYCLE.BIN/
 
 # IdentityServer's development signing key, made where Identity runs: the host once joined.
 tempkey.jwk
+
+# The inventory of the modules that the dotnet-modules tool writes
+inventory-*.json
