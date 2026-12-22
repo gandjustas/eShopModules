@@ -2,7 +2,7 @@
 
 static class MediatorExtension
 {
-    public static async Task DispatchDomainEventsAsync(this IMediator mediator, OrderingContext ctx)
+    public static async Task DispatchDomainEventsAsync(this IMediator mediator, DbContext ctx)
     {
         var domainEntities = ctx.ChangeTracker
             .Entries<Entity>()

@@ -1,7 +1,7 @@
 ﻿namespace eShop.Catalog.API.IntegrationEvents.EventHandling;
 
 internal class OrderStatusChangedToPaidIntegrationEventHandler(
-    CatalogContext catalogContext,
+    DbContext catalogContext,
     ILogger<OrderStatusChangedToPaidIntegrationEventHandler> logger) :
     IIntegrationEventHandler<OrderStatusChangedToPaidIntegrationEvent>
 {

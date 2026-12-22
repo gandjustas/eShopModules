@@ -1,5 +1,11 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using eShop.WebApp.Data;
 using eShop.WebApp.Services.OrderStatus.IntegrationEvents;
+using FusionModules;
+using FusionModules.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
+using Pgvector.EntityFrameworkCore;
 using eShop.WebAppComponents.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -18,6 +24,8 @@ public static class Extensions
         builder.AddRabbitMqEventBus("EventBus")
                .AddEventBusSubscriptions();
 
+        builder.AddShopDatabase();
+
         // Application services
         builder.Services.AddScoped<BasketState>();
         builder.Services.AddScoped<LogOutService>();
@@ -26,6 +34,48 @@ public static class Extensions
         builder.Services.AddSingleton<OrderStatusNotificationService>();
         builder.Services.AddSingleton<IProductImageUrlProvider, ProductImageUrlProvider>();
         builder.AddAIServices();
+    }
+
+    // The DbContext of the host: the modules take it as a plain DbContext, the model comes from their configurations
+    private static void AddShopDatabase(this IHostApplicationBuilder builder)
+    {
+        var services = builder.Services;
+
+        // Retries are configured here instead of by Aspire because Aspire.Npgsql.EntityFrameworkCore.PostgreSQL 13.x
+        // references NpgsqlExecutionStrategy, which was removed in Npgsql.EntityFrameworkCore.PostgreSQL 11.
+        // The migrations cover every module the host references. A host that loads some of them (a test of one module)
+        // builds a smaller model, which EF Core would take for pending changes
+        var loaded = (builder.Configuration[WebHostDefaults.HostingStartupAssembliesKey] ?? "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var partial = !KnownModules.Names.All(loaded.Contains);
+
+        services.AddDbContext<ShopContext>(options =>
+        {
+            options
+                .UseNpgsql(builder.Configuration.GetConnectionString("shopdb"), npgsql =>
+                {
+                    npgsql.EnableRetryOnFailure();
+                    npgsql.UseVector();
+                })
+                .UseModules(builder.Configuration);
+
+            if (partial)
+            {
+                options.ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning));
+            }
+        });
+        builder.EnrichNpgsqlDbContext<ShopContext>(settings => settings.DisableRetry = true);
+        services.AddScoped<DbContext>(sp => sp.GetRequiredService<ShopContext>());
+
+        // Migrate once, then every module fills its own tables
+        services.AddMigration<ShopContext>(async (_, sp) =>
+        {
+            foreach (var seeder in sp.GetServices<IModuleSeeder>())
+            {
+                await seeder.SeedAsync();
+            }
+        });
     }
 
     public static void AddEventBusSubscriptions(this IEventBusBuilder eventBus)

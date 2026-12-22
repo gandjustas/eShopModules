@@ -39,6 +39,7 @@
     <PackageVersion Include="MSTest" Version="4.5.3" />
     <!-- Version together with EF -->
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
@@ -87,6 +88,7 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
     <!-- Before license change -->
     <PackageVersion Include="MediatR" Version="13.1.0" />
+    <PackageVersion Include="FusionModules.EntityFrameworkCore" Version="0.23.0" />
     <PackageVersion Include="FusionModules.Testing" Version="0.23.0" />
   </ItemGroup>
 </Project>

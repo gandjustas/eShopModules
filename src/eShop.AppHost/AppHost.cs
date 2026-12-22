@@ -14,10 +14,8 @@ var postgres = builder.AddPostgres("postgres")
     .WithImageTag("latest")
     .WithLifetime(ContainerLifetime.Persistent);
 
-var catalogDb = postgres.AddDatabase("catalogdb");
-var identityDb = postgres.AddDatabase("identitydb");
-var orderDb = postgres.AddDatabase("orderingdb");
-var webhooksDb = postgres.AddDatabase("webhooksdb");
+// One database for the host: each module has a schema of its own (catalog, ordering, identity, webhooks), the outbox eventlog
+var shopDb = postgres.AddDatabase("shopdb");
 
 var launchProfileName = ShouldUseHttpForEndpoints() ? "http" : "https";
 
@@ -50,11 +48,7 @@ webApp
     .WithEnvironment("ASPNETCORE_HOSTINGSTARTUPASSEMBLIES", "Basket.API;Catalog.API;Identity.API;OrderProcessor;Ordering.API;PaymentProcessor;Webhooks.API")
     .WithReference(redis)
     .WithEnvironment("Identity__Url", identityEndpoint)
-    .WithReference(catalogDb)
-    .WithReference(identityDb)
-    .WithReference(orderDb)
-    .WaitFor(orderDb)
-    .WithReference(webhooksDb);
+    .WithReference(shopDb).WaitFor(shopDb);
 
 // Set UseFoundry=true to provision Microsoft Foundry for chat and embeddings.
 bool useFoundry = Extensions.IsFoundryEnabled(builder.Configuration);

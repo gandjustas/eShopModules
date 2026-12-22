@@ -2,9 +2,9 @@
 
 using eShop.Ordering.Domain.AggregatesModel.BuyerAggregate;
 
-internal class OrderingContextSeed: IDbSeeder<OrderingContext>
+internal class OrderingSeed(DbContext context) : IModuleSeeder
 {
-    public async Task SeedAsync(OrderingContext context)
+    public async Task SeedAsync()
     {
         if (!context.CardTypes.Any())
         {

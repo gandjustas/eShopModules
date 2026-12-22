@@ -10,7 +10,7 @@ internal static class WebHooksApi
     {
         var api = app.MapGroup("/api/webhooks").HasApiVersion(1.0);
 
-        api.MapGet("/", async (WebhooksContext context, ClaimsPrincipal user) =>
+        api.MapGet("/", async (DbContext context, ClaimsPrincipal user) =>
         {
             var userId = user.GetUserId();
             var data = await context.Subscriptions.Where(s => s.UserId == userId).ToListAsync();
@@ -18,7 +18,7 @@ internal static class WebHooksApi
         });
 
         api.MapGet("/{id:int}", async Task<Results<Ok<WebhookSubscription>, NotFound<string>>> (
-            WebhooksContext context,
+            DbContext context,
             ClaimsPrincipal user,
             int id) =>
         {
@@ -35,7 +35,7 @@ internal static class WebHooksApi
         api.MapPost("/", async Task<Results<Created, BadRequest<string>>> (
             WebhookSubscriptionRequest request,
             IGrantUrlTesterService grantUrlTester,
-            WebhooksContext context,
+            DbContext context,
             ClaimsPrincipal user) =>
         {
             var grantOk = await grantUrlTester.TestGrantUrl(request.Url, request.GrantUrl, request.Token ?? string.Empty);
@@ -64,7 +64,7 @@ internal static class WebHooksApi
         .ValidateWebhookSubscriptionRequest();
 
         api.MapDelete("/{id:int}", async Task<Results<Accepted, NotFound<string>>> (
-            WebhooksContext context,
+            DbContext context,
             ClaimsPrincipal user,
             int id) =>
         {

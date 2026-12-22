@@ -1,6 +1,7 @@
 ﻿namespace eShop.Ordering.Infrastructure;
 
-public static class OrderingContextExtensions
+/// <summary>The ordering sets of the host's DbContext, which knows its entities from the modules' configurations.</summary>
+public static class OrderingDbSets
 {
     extension(DbContext context)
     {

@@ -37,7 +37,10 @@ public sealed class WebhooksApiFixture : ModularWebApplicationFactory<host::Prog
             DisableDashboard = true
         };
         var appBuilder = DistributedApplication.CreateBuilder(options);
-        _database = appBuilder.AddPostgres("webhooksdb");
+        // The migrations of the shared database create the vector extension of the catalog
+        _database = appBuilder.AddPostgres("shopdb")
+            .WithImage("ankane/pgvector")
+            .WithImageTag("latest");
         _rabbitMq = appBuilder.AddRabbitMQ("eventbus");
         _app = appBuilder.Build();
     }

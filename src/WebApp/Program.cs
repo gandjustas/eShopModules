@@ -14,7 +14,7 @@ builder.AddDefaultAuthentication();
 builder.AddRedisClient("redis");
 builder.Services.AddGrpc();
 builder.Services.AddControllersWithViews();
-builder.AddNpgsqlDataSource("orderingdb");
+builder.AddNpgsqlDataSource("shopdb");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails();
 var withApiVersioning = builder.Services.AddApiVersioning(options =>

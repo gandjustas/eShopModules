@@ -1,9 +1,9 @@
 ﻿
 namespace eShop.Identity.API;
 
-internal class UsersSeed(ILogger<UsersSeed> logger, UserManager<ApplicationUser> userManager) : IDbSeeder<ApplicationDbContext>
+internal class UsersSeed(ILogger<UsersSeed> logger, UserManager<ApplicationUser> userManager) : IModuleSeeder
 {
-    public async Task SeedAsync(ApplicationDbContext context)
+    public async Task SeedAsync()
     {
         var alice = await userManager.FindByNameAsync("alice");
 

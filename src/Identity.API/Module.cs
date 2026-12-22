@@ -1,4 +1,5 @@
-﻿using FusionModules;
+﻿using Microsoft.Extensions.DependencyInjection.Extensions;
+using FusionModules;
 
 [assembly: HostingStartup(typeof(Identity.API.Module))]
 
@@ -8,17 +9,13 @@ internal sealed class Module : ModuleBase
 {
     protected override void ConfigureServices(IHostApplicationBuilder builder)
     {
-        builder.AddNpgsqlDbContext<ApplicationDbContext>("identitydb");
-
-        // Apply database migration automatically. Note that this approach is not
-        // recommended for production scenarios. Consider generating SQL scripts from
-        // migrations instead.
-        builder.Services.AddMigration<ApplicationDbContext, UsersSeed>();
+        // The DbContext is the host's: it composes the model from the entity configurations of the modules
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IModuleSeeder, UsersSeed>());
         builder.Services.AddTransient<ILoginService<ApplicationUser>, EFLoginService>();
         builder.Services.AddTransient<IRedirectService, RedirectService>();
 
         builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
-                .AddEntityFrameworkStores<ApplicationDbContext>()
+                .AddEntityFrameworkStores<DbContext>()
                 .AddDefaultTokenProviders();
         builder.Services.AddIdentityServer(options =>
         {

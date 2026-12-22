@@ -3,12 +3,14 @@
 public class BuyerRepository
     : IBuyerRepository
 {
-    private readonly OrderingContext _context;
-    public IUnitOfWork UnitOfWork => _context;
+    private readonly DbContext _context;
+    private readonly OrderingUnitOfWork _unitOfWork;
+    public IUnitOfWork UnitOfWork => _unitOfWork;
 
-    public BuyerRepository(OrderingContext context)
+    public BuyerRepository(DbContext context, OrderingUnitOfWork unitOfWork)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
 
     public Buyer Add(Buyer buyer)

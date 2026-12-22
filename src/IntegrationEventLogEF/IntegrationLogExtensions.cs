@@ -1,14 +1,22 @@
-﻿namespace eShop.IntegrationEventLogEF;
+﻿using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace eShop.IntegrationEventLogEF;
 
 public static class IntegrationLogExtensions
 {
-    public static void UseIntegrationEventLogs(this ModelBuilder builder)
-    {
-        builder.Entity<IntegrationEventLogEntry>(builder =>
-        {
-            builder.ToTable("IntegrationEventLog");
+    /// <summary>The schema of the outbox table shared by the modules of one host.</summary>
+    public const string Schema = "eventlog";
 
-            builder.HasKey(e => e.EventId);
-        });
+    public static void UseIntegrationEventLogs(this ModelBuilder builder)
+        => builder.ApplyConfiguration(new IntegrationEventLogEntryConfiguration());
+}
+
+public sealed class IntegrationEventLogEntryConfiguration : IEntityTypeConfiguration<IntegrationEventLogEntry>
+{
+    public void Configure(EntityTypeBuilder<IntegrationEventLogEntry> builder)
+    {
+        builder.ToTable("IntegrationEventLog", IntegrationLogExtensions.Schema);
+
+        builder.HasKey(e => e.EventId);
     }
 }

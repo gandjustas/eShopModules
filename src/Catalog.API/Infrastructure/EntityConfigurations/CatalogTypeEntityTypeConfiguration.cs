@@ -5,7 +5,7 @@ class CatalogTypeEntityTypeConfiguration
 {
     public void Configure(EntityTypeBuilder<CatalogType> builder)
     {
-        builder.ToTable("CatalogType");
+        builder.ToTable("CatalogType", "catalog");
 
         builder.Property(cb => cb.Type)
             .HasMaxLength(100);

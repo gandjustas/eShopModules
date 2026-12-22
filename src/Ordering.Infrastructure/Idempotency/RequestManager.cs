@@ -2,9 +2,9 @@
 
 public class RequestManager : IRequestManager
 {
-    private readonly OrderingContext _context;
+    private readonly DbContext _context;
 
-    public RequestManager(OrderingContext context)
+    public RequestManager(DbContext context)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }

@@ -27,8 +27,6 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
     private readonly IHost _app;
 
     public IResourceBuilder<PostgresServerResource> Postgres { get; private set; }
-    public IResourceBuilder<PostgresServerResource> IdentityDB { get; private set; }
-    public IResourceBuilder<DotnetProjectResource> IdentityApi { get; private set; }
 
     private string _postgresConnectionString;
 
@@ -37,9 +35,10 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
     {
         var options = new DistributedApplicationOptions { AssemblyName = typeof(OrderingApiFixture).Assembly.FullName, DisableDashboard = true };
         var appBuilder = DistributedApplication.CreateBuilder(options);
-        Postgres = appBuilder.AddPostgres("OrderingDB");
-        IdentityDB = appBuilder.AddPostgres("IdentityDB");
-        IdentityApi = appBuilder.AddDotnetProject("identity-api", RepositoryPaths.ProjectPath("Identity.API", "Identity.API.csproj")).WithReference(IdentityDB);
+        // The migrations of the shared database create the vector extension of the catalog
+        Postgres = appBuilder.AddPostgres("shopdb")
+            .WithImage("ankane/pgvector")
+            .WithImageTag("latest");
         _app = appBuilder.Build();
     }
 
@@ -50,7 +49,7 @@ public sealed class OrderingApiFixture : ModularWebApplicationFactory<host::Prog
             config.AddInMemoryCollection(new Dictionary<string, string>
             {
                 { $"ConnectionStrings:{Postgres.Resource.Name}", _postgresConnectionString },
-                { "Identity:Url", IdentityApi.GetEndpoint("http").Url }
+                { "Identity:Url", "http://identity.test" }
             });
         });
         builder.ConfigureServices(services =>

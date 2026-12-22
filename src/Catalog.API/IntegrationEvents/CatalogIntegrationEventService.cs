@@ -2,8 +2,8 @@
 
 internal sealed class CatalogIntegrationEventService(ILogger<CatalogIntegrationEventService> logger,
     IEventBus eventBus,
-    CatalogContext catalogContext,
-    [Microsoft.Extensions.DependencyInjection.FromKeyedServices("catalog-api")] IIntegrationEventLogService integrationEventLogService)
+    DbContext catalogContext,
+    [FromKeyedServices("catalog")] IIntegrationEventLogService integrationEventLogService)
     : ICatalogIntegrationEventService, IDisposable
 {
     private volatile bool disposedValue;

@@ -1,26 +1,20 @@
-﻿using FluentValidation;
+﻿using Microsoft.Extensions.DependencyInjection.Extensions;
+using FluentValidation;
 
 internal static class Extensions
 {
     public static void AddApplicationServices(this IHostApplicationBuilder builder)
     {
         var services = builder.Services;
-
-        // Pooling is disabled because of the following error:
-        // Unhandled exception. System.InvalidOperationException:
-        // The DbContext of type 'OrderingContext' cannot be pooled because it does not have a public constructor accepting a single parameter of type DbContextOptions or has more than one constructor.
-        services.AddDbContext<OrderingContext>(options =>
-        {
-            options.UseNpgsql(builder.Configuration.GetConnectionString("orderingdb"), npgsqlOptions => npgsqlOptions.EnableRetryOnFailure());
-        });
-        // Retries are configured above instead of by Aspire because Aspire.Npgsql.EntityFrameworkCore.PostgreSQL 13.x
-        // references NpgsqlExecutionStrategy, which was removed in Npgsql.EntityFrameworkCore.PostgreSQL 11.
-        builder.EnrichNpgsqlDbContext<OrderingContext>(settings => settings.DisableRetry = true);
-
-        services.AddMigration<OrderingContext, OrderingContextSeed>();
+        
+        // The DbContext is the host's: it composes the model from the entity configurations of the modules
+        services.AddScoped<OrderingUnitOfWork>();
+        services.AddScoped<eShop.Ordering.Domain.Seedwork.IUnitOfWork>(sp => sp.GetRequiredService<OrderingUnitOfWork>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IModuleSeeder, OrderingSeed>());
 
         // Add the integration services that consume the DbContext
-        services.AddKeyedTransient<IIntegrationEventLogService, IntegrationEventLogService<OrderingContext>>("ordering-api");
+        // Keyed: the event log is shared, and each module takes it under its own name
+        services.AddKeyedTransient<IIntegrationEventLogService, IntegrationEventLogService<DbContext>>("ordering");
 
         services.AddTransient<IOrderingIntegrationEventService, OrderingIntegrationEventService>();
 
