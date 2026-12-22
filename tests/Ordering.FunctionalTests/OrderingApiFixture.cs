@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Threading;
 using eShop.Contracts.Basket;
 using eShop.Contracts.Ordering;
 using eShop.Contracts.Payment;
@@ -40,9 +41,26 @@ public sealed class OrderingApiFixture : ShopApiFixture
 
     public sealed class PaymentGate : IPaymentService
     {
+        private int _calls;
+
         public bool Succeeds { get; set; } = true;
 
-        public Task<bool> PayAsync(int orderId) => Task.FromResult(Succeeds);
+        /// <summary>How long the payment takes: with time to spare, orders that are paid together meet in it.</summary>
+        public TimeSpan Delay { get; set; } = TimeSpan.Zero;
+
+        /// <summary>How many times the payment was asked for.</summary>
+        public int Calls => Volatile.Read(ref _calls);
+
+        public async Task<bool> PayAsync(int orderId)
+        {
+            Interlocked.Increment(ref _calls);
+            if (Delay > TimeSpan.Zero)
+            {
+                await Task.Delay(Delay);
+            }
+
+            return Succeeds;
+        }
     }
 
     public sealed class RecordingBasket : IBasketService

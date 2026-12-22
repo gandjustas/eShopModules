@@ -569,6 +569,42 @@ public sealed class OrderingApiTests : IClassFixture<OrderingApiFixture>
     }
 
     [Fact]
+    public async Task OrdersThatAreStartedTogetherAreFulfilledAndPaidOnce()
+    {
+        var ordering = _webApplicationFactory.Services.GetRequiredService<eShop.Contracts.Ordering.IOrderingService>();
+        var before = await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.OK, (await PostOrderAsync(ValidOrderRequest(), Guid.NewGuid())).StatusCode);
+        var orderNumber = Assert.Single((await ordering.GetOrdersAfterGracePeriodAsync(TimeSpan.Zero)).Except(before));
+        var calls = _fixture.Payment.Calls;
+        var go = new TaskCompletionSource();
+
+        // The payment takes a while, so every one of them is in it before any is done: the workers that look at
+        // the same order, two instances or a slow look that overlaps the next
+        _fixture.Payment.Delay = TimeSpan.FromMilliseconds(400);
+        bool[] results;
+        try
+        {
+            var starts = Enumerable.Range(0, 5)
+                .Select(_ => Task.Run(async () =>
+                {
+                    await go.Task;
+                    return await ordering.StartFulfilmentAsync(orderNumber);
+                }))
+                .ToList();
+            go.SetResult();
+            results = await Task.WhenAll(starts);
+        }
+        finally
+        {
+            _fixture.Payment.Delay = TimeSpan.Zero;
+        }
+
+        Assert.Single(results, started => started);
+        Assert.Equal(calls + 1, _fixture.Payment.Calls);
+        Assert.Equal(eShop.Ordering.Domain.AggregatesModel.OrderAggregate.OrderStatus.Paid, await StatusOfAsync(orderNumber));
+    }
+
+    [Fact]
     public async Task ConcurrentFirstOrdersOfANewBuyerAreAllCreatedWithASingleBuyer()
     {
         const int orders = 8;

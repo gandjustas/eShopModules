@@ -128,6 +128,9 @@ internal class OrderCommands(
     public Task<bool> StartFulfilmentAsync(int orderNumber)
         => InTransactionAsync(async () =>
         {
+            // Workers that look at the same order at the same time (two instances, a slow look that overlaps the next)
+            // wait here one for another: the first pays, the others find the order paid and leave it
+            await LockOrderAsync(orderNumber);
             var order = await FindOrderAsync(orderNumber);
             if (order == null || order.OrderStatus != OrderStatus.Submitted)
             {
@@ -272,6 +275,11 @@ internal class OrderCommands(
             string.Join(Environment.NewLine, errors.Select(error => error.ErrorMessage)),
             new ValidationException("Validation exception", errors));
     }
+
+    // The row of the order is held until the commit or the rollback: what reads the order after the lock sees what the
+    // one before it saved
+    private Task LockOrderAsync(int orderNumber)
+        => context.Database.ExecuteSqlAsync($"SELECT \"Id\" FROM ordering.orders WHERE \"Id\" = {orderNumber} FOR UPDATE");
 
     // The orders of a new buyer that arrive together would all find no buyer and all insert one: the later ones wait here
     // for the transaction of the first. The lock goes away with the commit or the rollback
