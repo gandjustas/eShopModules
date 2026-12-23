@@ -31,6 +31,11 @@ if (ShouldUseHttpForEndpoints())
     webApp.WithEnvironment("BackgroundTaskOptions__GracePeriod", "00:00:00")
           .WithEnvironment("BackgroundTaskOptions__CheckInterval", "00:00:01");
 }
+else
+{
+    // Not over http: UseHttpsRedirection would take this port for its target and send every request there
+    webApp.WithHttpsEndpoint(port: WebAppAddress.HttpsPort, name: "mobile-https");
+}
 
 
 // Apps
@@ -46,7 +51,6 @@ webApp
     .WithEnvironment("IdentityUrl", identityEndpoint)
     // Ports for the mobile clients (ClientApp, HybridApp), apart from the launchSettings profiles; tokens issued
     // on them are checked by the same Identity, so the issuer is among the valid ones
-    .WithHttpsEndpoint(port: WebAppAddress.HttpsPort, name: "mobile-https")
     .WithHttpEndpoint(port: WebAppAddress.HttpPort, name: "mobile-http")
     .WithEnvironment("Identity__ValidIssuers__0", WebAppAddress.Https)
     .WithEnvironment("ASPNETCORE_HOSTINGSTARTUPASSEMBLIES", "Basket.API;Catalog.API;Identity.API;OrderProcessor;Ordering.API;PaymentProcessor;Webhooks.API")
