@@ -5,20 +5,28 @@ public class IntegrationEventLogService<TContext> : IIntegrationEventLogService,
 {
     private volatile bool _disposedValue;
     private readonly TContext _context;
-    private readonly Type[] _eventTypes;
+
+    // The log stores the full name of the event type. The process may host several services, each with its
+    // own events, so the type is looked up in every loaded assembly, not only in the entry one
+    private static readonly ConcurrentDictionary<string, Type> s_eventTypes = new();
 
     public IntegrationEventLogService(TContext context)
     {
         _context = context;
-        // MODULE-JOIN(join-entry-assembly): Assembly.GetEntryAssembly() in code catalog-api, ordering-api, webhooks-api run: in one host it is the host's assembly, not the service's.
-        // In its own process the entry assembly was the service's; in the joined host it is the host's, for every module. What the code looks up there — types, resources, attributes, its version — is the host's: a module's own is not found, and nothing fails until that path runs.
-        // Make it read the assembly it means: typeof(T).Assembly of a type of that assembly, or, for types of several assemblies (an event's type by its name), AppDomain.CurrentDomain.GetAssemblies(); then run join again.
-        // At src/IntegrationEventLogEF/Services/IntegrationEventLogService.cs:18, now: _eventTypes = Assembly.Load(Assembly.GetEntryAssembly().FullName)
-        // Then delete this comment.
-        _eventTypes = Assembly.Load(Assembly.GetEntryAssembly().FullName)
-            .GetTypes()
-            .Where(t => t.Name.EndsWith(nameof(IntegrationEvent)))
-            .ToArray();
+    }
+
+    private static Type FindEventType(string fullName)
+    {
+        if (s_eventTypes.TryGetValue(fullName, out var known))
+        {
+            return known;
+        }
+
+        var type = AppDomain.CurrentDomain.GetAssemblies()
+            .Select(assembly => assembly.GetType(fullName, throwOnError: false))
+            .FirstOrDefault(candidate => candidate is not null && typeof(IntegrationEvent).IsAssignableFrom(candidate))
+            ?? throw new InvalidOperationException($"The integration event type '{fullName}' is not loaded in this process.");
+        return s_eventTypes[fullName] = type;
     }
 
     public async Task<IEnumerable<IntegrationEventLogEntry>> RetrieveEventLogsPendingToPublishAsync(Guid transactionId)
@@ -30,7 +38,7 @@ public class IntegrationEventLogService<TContext> : IIntegrationEventLogService,
         if (result.Count != 0)
         {
             return result.OrderBy(o => o.CreationTime)
-                .Select(e => e.DeserializeJsonContent(_eventTypes.FirstOrDefault(t => t.Name == e.EventTypeShortName)));
+                .Select(e => e.DeserializeJsonContent(FindEventType(e.EventTypeName)));
         }
 
         return [];
