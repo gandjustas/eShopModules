@@ -1,4 +1,8 @@
-﻿using System.Reflection;
+﻿extern alias host;
+
+using FusionModules.Testing;
+using Microsoft.AspNetCore.Hosting;
+using System.Reflection;
 
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
@@ -7,14 +11,24 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace eShop.Catalog.FunctionalTests;
 
-public sealed class CatalogApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
+public sealed class CatalogApiFixture : ModularWebApplicationFactory<host::Program>, IAsyncLifetime
 {
+    // The host is WebApp: its start needs what the deployment gave it.
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder
+            .UseSetting("IdentityUrl", "http://localhost")
+            .UseSetting("CallBackUrl", "http://localhost");
+        base.ConfigureWebHost(builder);
+    }
+
     private readonly IHost _app;
 
     public IResourceBuilder<PostgresServerResource> Postgres { get; private set; }
     private string _postgresConnectionString;
 
     public CatalogApiFixture()
+        : base("Catalog.API")
     {
         var options = new DistributedApplicationOptions { AssemblyName = typeof(CatalogApiFixture).Assembly.FullName, DisableDashboard = true };
         var appBuilder = DistributedApplication.CreateBuilder(options);

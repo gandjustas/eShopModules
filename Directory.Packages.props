@@ -90,5 +90,6 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
     <!-- Before license change -->
     <PackageVersion Include="MediatR" Version="13.1.0" />
+    <PackageVersion Include="FusionModules.Testing" Version="0.23.0" />
   </ItemGroup>
 </Project>

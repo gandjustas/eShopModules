@@ -10,6 +10,11 @@ public class IntegrationEventLogService<TContext> : IIntegrationEventLogService,
     public IntegrationEventLogService(TContext context)
     {
         _context = context;
+        // MODULE-JOIN(join-entry-assembly): Assembly.GetEntryAssembly() in code catalog-api, ordering-api, webhooks-api run: in one host it is the host's assembly, not the service's.
+        // In its own process the entry assembly was the service's; in the joined host it is the host's, for every module. What the code looks up there — types, resources, attributes, its version — is the host's: a module's own is not found, and nothing fails until that path runs.
+        // Make it read the assembly it means: typeof(T).Assembly of a type of that assembly, or, for types of several assemblies (an event's type by its name), AppDomain.CurrentDomain.GetAssemblies(); then run join again.
+        // At src/IntegrationEventLogEF/Services/IntegrationEventLogService.cs:18, now: _eventTypes = Assembly.Load(Assembly.GetEntryAssembly().FullName)
+        // Then delete this comment.
         _eventTypes = Assembly.Load(Assembly.GetEntryAssembly().FullName)
             .GetTypes()
             .Where(t => t.Name.EndsWith(nameof(IntegrationEvent)))

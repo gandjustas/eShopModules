@@ -1,6 +1,6 @@
 ﻿namespace eShop.Catalog.API.Infrastructure;
 
-public static class CatalogContextExtensions
+internal static class CatalogContextExtensions
 {
     extension(DbContext context)
     {

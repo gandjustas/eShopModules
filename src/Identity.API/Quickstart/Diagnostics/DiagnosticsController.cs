@@ -6,7 +6,7 @@ namespace IdentityServerHost.Quickstart.UI;
 
 [SecurityHeaders]
 [Authorize]
-public class DiagnosticsController : Controller
+internal class DiagnosticsController : Controller
 {
     public async Task<IActionResult> Index()
     {

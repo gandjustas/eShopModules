@@ -1,0 +1,6 @@
+﻿root = false
+
+[*.cs]
+# a test project shows it in a public signature (Webhooks.FunctionalTests): IGrantUrlTesterService
+# shown by WebhookSubscription, which stays public: WebhookType
+fusion_modules_allowed_public_types = IGrantUrlTesterService, WebhookType

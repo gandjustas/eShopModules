@@ -5,7 +5,7 @@ using eShop.Basket.API.IntegrationEvents.EventHandling.Events;
 
 namespace eShop.Basket.API.Extensions;
 
-public static class Extensions
+internal static class Extensions
 {
     public static void AddApplicationServices(this IHostApplicationBuilder builder)
     {

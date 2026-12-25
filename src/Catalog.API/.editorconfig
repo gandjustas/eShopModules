@@ -1,0 +1,5 @@
+﻿root = false
+
+[*.cs]
+# a test project shows it in a public signature (Catalog.FunctionalTests): Program
+fusion_modules_allowed_public_types = Program

@@ -1,3 +1,7 @@
+extern alias host;
+
+using FusionModules.Testing;
+using Microsoft.AspNetCore.Hosting;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -5,8 +9,17 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace eShop.Webhooks.FunctionalTests;
 
-public sealed class WebhooksApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
+public sealed class WebhooksApiFixture : ModularWebApplicationFactory<host::Program>, IAsyncLifetime
 {
+    // The host is WebApp: its start needs what the deployment gave it.
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder
+            .UseSetting("IdentityUrl", "http://localhost")
+            .UseSetting("CallBackUrl", "http://localhost");
+        base.ConfigureWebHost(builder);
+    }
+
     private readonly IHost _app;
     private readonly IResourceBuilder<PostgresServerResource> _database;
     private readonly IResourceBuilder<RabbitMQServerResource> _rabbitMq;
@@ -14,6 +27,7 @@ public sealed class WebhooksApiFixture : WebApplicationFactory<Program>, IAsyncL
     private string _rabbitMqConnectionString = null!;
 
     public WebhooksApiFixture()
+        : base("Webhooks.API")
     {
         var options = new DistributedApplicationOptions
         {

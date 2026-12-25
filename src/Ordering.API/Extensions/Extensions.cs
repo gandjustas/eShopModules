@@ -39,7 +39,7 @@ internal static class Extensions
         });
 
         // Register the command validators for the validator behavior (validators based on FluentValidation library)
-        services.AddValidatorsFromAssemblyContaining<CancelOrderCommandValidator>();
+        services.AddValidatorsFromAssemblyContaining<CancelOrderCommandValidator>(includeInternalTypes: true);
 
         services.AddScoped<IOrderQueries, OrderQueries>();
         services.AddScoped<IBuyerRepository, BuyerRepository>();

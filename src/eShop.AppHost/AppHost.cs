@@ -21,73 +21,60 @@ var webhooksDb = postgres.AddDatabase("webhooksdb");
 var launchProfileName = ShouldUseHttpForEndpoints() ? "http" : "https";
 
 // Services
-var identityApi = builder.AddDotnetProject("identity-api", "../Identity.API", o => o.LaunchProfileName = launchProfileName)
-    .WithExternalHttpEndpoints()
-    .WithReference(identityDb)
-    .WithHttpHealthCheck("/health");
+var webApp = builder.AddDotnetProject("webapp", "../WebApp", o => o.LaunchProfileName = launchProfileName);
 
-var identityEndpoint = identityApi.GetEndpoint(launchProfileName);
+var identityEndpoint = webApp.GetEndpoint(launchProfileName);
     
-var basketApi = builder.AddDotnetProject("basket-api", "../Basket.API")
-    .WithReference(redis)
-    .WithReference(rabbitMq).WaitFor(rabbitMq)
-    .WithEnvironment("Identity__Url", identityEndpoint);
-redis.WithParentRelationship(basketApi);
+redis.WithParentRelationship(webApp);
 
-var catalogApi = builder.AddDotnetProject("catalog-api", "../Catalog.API")
-    .WithReference(rabbitMq).WaitFor(rabbitMq)
-    .WithReference(catalogDb);
 
-var orderingApi = builder.AddDotnetProject("ordering-api", "../Ordering.API")
-    .WithReference(rabbitMq).WaitFor(rabbitMq)
-    .WithReference(orderDb).WaitFor(orderDb)
-    .WithHttpHealthCheck("/health")
-    .WithEnvironment("Identity__Url", identityEndpoint);
 
-builder.AddDotnetProject("order-processor", "../OrderProcessor")
-    .WithReference(rabbitMq).WaitFor(rabbitMq)
-    .WithReference(orderDb)
-    .WaitFor(orderingApi); // wait for the orderingApi to be ready because that contains the EF migrations
     
-builder.AddDotnetProject("payment-processor", "../PaymentProcessor")
-    .WithReference(rabbitMq).WaitFor(rabbitMq);
 
-var webHooksApi = builder.AddDotnetProject("webhooks-api", "../Webhooks.API")
-    .WithReference(rabbitMq).WaitFor(rabbitMq)
-    .WithReference(webhooksDb)
-    .WithEnvironment("Identity__Url", identityEndpoint);
 
 // Reverse proxies
 builder.AddYarp("mobile-bff")
     .WithExternalHttpEndpoints()
-    .ConfigureMobileBffRoutes(catalogApi, orderingApi, identityApi);
+    .ConfigureMobileBffRoutes(webApp, webApp, webApp);
 
 // Apps
 var webhooksClient = builder.AddDotnetProject("webhooksclient", "../WebhookClient", o => o.LaunchProfileName = launchProfileName)
-    .WithReference(webHooksApi)
+    .WithReference(webApp)
+    .WithEnvironment("services__webhooks-api__http__0", webApp.GetEndpoint("http"))
+    .WithEnvironment(context => { if (webApp.GetEndpoint("https") is { Exists: true } https) context.EnvironmentVariables["services__webhooks-api__https__0"] = https; })
     .WithEnvironment("IdentityUrl", identityEndpoint);
 
-var webApp = builder.AddDotnetProject("webapp", "../WebApp", o => o.LaunchProfileName = launchProfileName)
+webApp
     .WithExternalHttpEndpoints()
     .WithUrls(c => c.Urls.ForEach(u => u.DisplayText = $"Online Store ({u.Endpoint?.EndpointName})"))
-    .WithReference(basketApi)
-    .WithReference(catalogApi)
-    .WithReference(orderingApi)
+    .WithEnvironment("services__basket-api__http__0", webApp.GetEndpoint("http"))
+    .WithEnvironment(context => { if (webApp.GetEndpoint("https") is { Exists: true } https) context.EnvironmentVariables["services__basket-api__https__0"] = https; })
+    .WithEnvironment("services__catalog-api__http__0", webApp.GetEndpoint("http"))
+    .WithEnvironment(context => { if (webApp.GetEndpoint("https") is { Exists: true } https) context.EnvironmentVariables["services__catalog-api__https__0"] = https; })
+    .WithEnvironment("services__ordering-api__http__0", webApp.GetEndpoint("http"))
+    .WithEnvironment(context => { if (webApp.GetEndpoint("https") is { Exists: true } https) context.EnvironmentVariables["services__ordering-api__https__0"] = https; })
     .WithReference(rabbitMq).WaitFor(rabbitMq)
-    .WaitFor(identityApi)
-    .WithEnvironment("IdentityUrl", identityEndpoint);
+    .WithEnvironment("IdentityUrl", identityEndpoint)
+    .WithEnvironment("ASPNETCORE_HOSTINGSTARTUPASSEMBLIES", "Basket.API;Catalog.API;Identity.API;OrderProcessor;Ordering.API;PaymentProcessor;Webhooks.API")
+    .WithReference(redis)
+    .WithEnvironment("Identity__Url", identityEndpoint)
+    .WithReference(catalogDb)
+    .WithReference(identityDb)
+    .WithReference(orderDb)
+    .WaitFor(orderDb)
+    .WithReference(webhooksDb);
 
 // Set UseFoundry=true to provision Microsoft Foundry for chat and embeddings.
 bool useFoundry = Extensions.IsFoundryEnabled(builder.Configuration);
 if (useFoundry)
 {
-    builder.AddFoundry(catalogApi, webApp);
+    builder.AddFoundry(webApp, webApp);
 }
 
 bool useOllama = false;
 if (useOllama)
 {
-    builder.AddOllama(catalogApi, webApp);
+    builder.AddOllama(webApp, webApp);
 }
 
 // Wire up the callback urls (self referencing)
@@ -95,9 +82,9 @@ webApp.WithEnvironment("CallBackUrl", webApp.GetEndpoint(launchProfileName));
 webhooksClient.WithEnvironment("CallBackUrl", webhooksClient.GetEndpoint(launchProfileName));
 
 // Identity has a reference to all of the apps for callback urls, this is a cyclic reference
-identityApi.WithEnvironment("BasketApiClient", basketApi.GetEndpoint("http"))
-           .WithEnvironment("OrderingApiClient", orderingApi.GetEndpoint("http"))
-           .WithEnvironment("WebhooksApiClient", webHooksApi.GetEndpoint("http"))
+webApp.WithEnvironment("BasketApiClient", webApp.GetEndpoint("http"))
+           .WithEnvironment("OrderingApiClient", webApp.GetEndpoint("http"))
+           .WithEnvironment("WebhooksApiClient", webApp.GetEndpoint("http"))
            .WithEnvironment("WebhooksWebClient", webhooksClient.GetEndpoint(launchProfileName))
            .WithEnvironment("WebAppClient", webApp.GetEndpoint(launchProfileName));
 

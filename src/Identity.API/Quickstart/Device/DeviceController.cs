@@ -5,7 +5,7 @@ namespace IdentityServerHost.Quickstart.UI;
 
 [Authorize]
 [SecurityHeaders]
-public class DeviceController : Controller
+internal class DeviceController : Controller
 {
     private readonly IDeviceFlowInteractionService _interaction;
     private readonly IEventService _events;

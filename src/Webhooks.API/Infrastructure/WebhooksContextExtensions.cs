@@ -1,6 +1,6 @@
 ﻿namespace Webhooks.API.Infrastructure;
 
-public static class WebhooksContextExtensions
+internal static class WebhooksContextExtensions
 {
     extension(DbContext context)
     {

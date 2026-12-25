@@ -8,7 +8,7 @@ namespace IdentityServerHost.Quickstart.UI;
 /// </summary>
 [SecurityHeaders]
 [Authorize]
-public class GrantsController : Controller
+internal class GrantsController : Controller
 {
     private readonly IIdentityServerInteractionService _interaction;
     private readonly IClientStore _clients;

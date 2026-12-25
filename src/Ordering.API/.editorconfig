@@ -1,0 +1,7 @@
+﻿root = false
+
+[*.cs]
+# a test project shows it in a public signature (Ordering.UnitTests): Order
+# a test project shows it in a public signature (Ordering.FunctionalTests): Program
+# shown by Order, which stays public: Orderitem
+fusion_modules_allowed_public_types = Order, Program, Orderitem

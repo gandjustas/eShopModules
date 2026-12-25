@@ -8,7 +8,7 @@ namespace IdentityServerHost.Quickstart.UI;
 /// </summary>
 [SecurityHeaders]
 [Authorize]
-public class ConsentController : Controller
+internal class ConsentController : Controller
 {
     private readonly IIdentityServerInteractionService _interaction;
     private readonly IEventService _events;
