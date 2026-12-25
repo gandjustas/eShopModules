@@ -5,6 +5,8 @@ namespace IdentityServerHost.Quickstart.UI
 {
     [SecurityHeaders]
     [AllowAnonymous]
+    // Anyone may sign in; the user it reads (on logout) is Identity's cookie's, not the storefront's.
+    [Authorize(AuthenticationSchemes = "Identity.Application")]
     internal class AccountController : Controller
     {
         private readonly UserManager<ApplicationUser> _userManager;

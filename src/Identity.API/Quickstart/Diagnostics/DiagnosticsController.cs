@@ -5,7 +5,8 @@
 namespace IdentityServerHost.Quickstart.UI;
 
 [SecurityHeaders]
-[Authorize]
+// Identity's sign-in is its own cookie: the host's default scheme is the storefront's.
+[Authorize(AuthenticationSchemes = "Identity.Application")]
 internal class DiagnosticsController : Controller
 {
     public async Task<IActionResult> Index()
@@ -16,7 +17,7 @@ internal class DiagnosticsController : Controller
             return NotFound();
         }
 
-        var model = new DiagnosticsViewModel(await HttpContext.AuthenticateAsync());
+        var model = new DiagnosticsViewModel(await HttpContext.AuthenticateAsync("Identity.Application"));
         return View(model);
     }
 }

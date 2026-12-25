@@ -7,7 +7,8 @@ namespace IdentityServerHost.Quickstart.UI;
 /// This sample controller allows a user to revoke grants given to clients
 /// </summary>
 [SecurityHeaders]
-[Authorize]
+// Identity's sign-in is its own cookie: the host's default scheme is the storefront's.
+[Authorize(AuthenticationSchemes = "Identity.Application")]
 internal class GrantsController : Controller
 {
     private readonly IIdentityServerInteractionService _interaction;

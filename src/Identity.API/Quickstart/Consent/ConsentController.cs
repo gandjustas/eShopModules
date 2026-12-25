@@ -7,7 +7,8 @@ namespace IdentityServerHost.Quickstart.UI;
 /// This controller processes the consent UI
 /// </summary>
 [SecurityHeaders]
-[Authorize]
+// Identity's sign-in is its own cookie: the host's default scheme is the storefront's.
+[Authorize(AuthenticationSchemes = "Identity.Application")]
 internal class ConsentController : Controller
 {
     private readonly IIdentityServerInteractionService _interaction;

@@ -1,4 +1,5 @@
-﻿using eShop.Basket.API.Grpc;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using eShop.Basket.API.Grpc;
 using eShop.WebApp.Services.OrderStatus.IntegrationEvents;
 using eShop.WebAppComponents.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -65,9 +66,19 @@ public static class Extensions
         services.AddAuthorization();
         services.AddAuthentication(options =>
         {
+            // In one host with Identity and the APIs: AddIdentity sets the specific defaults to Identity.Application, and
+            // they win over DefaultScheme. Set here, after it: a request to an API authenticates as in its service, by its
+            // Bearer token, and is answered 401; the storefront's by its cookie, challenged by OpenID Connect. Identity names
+            // its own scheme; the modules' endpoints stay as their services mapped them.
             options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
-            options.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
+            options.DefaultAuthenticateScheme = AuthenticateScheme;
+            options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = ChallengeScheme;
         })
+        .AddPolicyScheme(AuthenticateScheme, "Bearer for the APIs, the cookie for the storefront", options =>
+            options.ForwardDefaultSelector = context => IsApi(context.Request) ? JwtBearerDefaults.AuthenticationScheme : CookieAuthenticationDefaults.AuthenticationScheme)
+        .AddPolicyScheme(ChallengeScheme, "Bearer for the APIs, OpenID Connect for the storefront", options =>
+            options.ForwardDefaultSelector = context => IsApi(context.Request) ? JwtBearerDefaults.AuthenticationScheme : OpenIdConnectDefaults.AuthenticationScheme)
         .AddCookie(options => options.ExpireTimeSpan = TimeSpan.FromMinutes(sessionCookieLifetime))
         .AddOpenIdConnect(options =>
         {
@@ -90,6 +101,16 @@ public static class Extensions
         services.AddScoped<AuthenticationStateProvider, ServerAuthenticationStateProvider>();
         services.AddCascadingAuthenticationState();
     }
+
+    private const string AuthenticateScheme = "eShop.Authenticate";
+    private const string ChallengeScheme = "eShop.Challenge";
+
+    // What a service of its own answered before join: the APIs (Catalog, Ordering, Webhooks) under /api, Basket's gRPC,
+    // and any call that brings a Bearer token.
+    private static bool IsApi(HttpRequest request) =>
+        request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        || request.Path.StartsWithSegments("/api")
+        || (request.ContentType?.StartsWith("application/grpc", StringComparison.OrdinalIgnoreCase) ?? false);
 
     private static void AddAIServices(this IHostApplicationBuilder builder)
     {

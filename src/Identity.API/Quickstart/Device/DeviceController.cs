@@ -3,7 +3,8 @@
 
 namespace IdentityServerHost.Quickstart.UI;
 
-[Authorize]
+// Identity's sign-in is its own cookie: the host's default scheme is the storefront's.
+[Authorize(AuthenticationSchemes = "Identity.Application")]
 [SecurityHeaders]
 internal class DeviceController : Controller
 {
