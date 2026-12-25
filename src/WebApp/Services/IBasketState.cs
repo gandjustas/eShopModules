@@ -1,4 +1,4 @@
-﻿using eShop.WebAppComponents.Catalog;
+﻿using eShop.Contracts.Catalog;
 
 namespace eShop.WebApp.Services
 {

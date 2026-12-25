@@ -1,8 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
-using eShop.WebAppComponents.Catalog;
 
-namespace eShop.WebAppComponents.Services
+namespace eShop.Contracts.Catalog
 {
     public interface ICatalogService
     {

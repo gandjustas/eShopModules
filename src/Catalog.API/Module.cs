@@ -10,7 +10,7 @@ internal sealed class Module : ModuleBase
     protected override void ConfigureServices(IHostApplicationBuilder builder)
     {
         builder.AddApplicationServices();
-        builder.Services.AddSingleton<eShop.WebAppComponents.Services.ICatalogService, eShop.Catalog.API.Services.LocalCatalogService>();
+        builder.Services.AddSingleton<eShop.Contracts.Catalog.ICatalogService, eShop.Catalog.API.Services.LocalCatalogService>();
 
         if (!(builder.Environment.IsBuild()))
         {

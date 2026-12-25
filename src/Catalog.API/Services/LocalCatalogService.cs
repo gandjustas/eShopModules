@@ -1,12 +1,12 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using Contract = eShop.WebAppComponents.Catalog;
+using Contract = eShop.Contracts.Catalog;
 
 namespace eShop.Catalog.API.Services;
 
 // The catalog for the storefront in the same process: the same methods that answer HTTP, without the network and JSON.
 // A scope per call, like an HTTP request: in Blazor Server the storefront scope lives as long as the circuit,
 // and one DbContext cannot serve parallel calls of a page
-internal sealed class LocalCatalogService(IServiceScopeFactory scopes) : WebAppComponents.Services.ICatalogService
+internal sealed class LocalCatalogService(IServiceScopeFactory scopes) : Contract.ICatalogService
 {
     public Task<Contract.CatalogItem?> GetCatalogItem(int id) => InScope(async services =>
         (await CatalogApi.GetItemById(null!, services, id)).Result is Ok<CatalogItem> { Value: { } item }

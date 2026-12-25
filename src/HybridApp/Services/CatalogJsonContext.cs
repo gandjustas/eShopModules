@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using eShop.WebAppComponents.Catalog;
+using eShop.Contracts.Catalog;
 
 namespace eShop.HybridApp.Services;
 

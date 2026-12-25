@@ -1,4 +1,4 @@
-namespace eShop.WebAppComponents.Catalog;
+namespace eShop.Contracts.Catalog;
 
 public record CatalogFacetCount(int Id, int Count);
 

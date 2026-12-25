@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Security.Claims;
 using System.Text.Json;
+using eShop.Contracts.Catalog;
 using eShop.WebAppComponents.Services;
 using Microsoft.Extensions.AI;
 
