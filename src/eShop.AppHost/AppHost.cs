@@ -1,4 +1,5 @@
 ﻿using eShop.AppHost;
+using eShop.Mobile;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -32,11 +33,6 @@ redis.WithParentRelationship(webApp);
     
 
 
-// Reverse proxies
-builder.AddYarp("mobile-bff")
-    .WithExternalHttpEndpoints()
-    .ConfigureMobileBffRoutes(webApp, webApp, webApp);
-
 // Apps
 var webhooksClient = builder.AddDotnetProject("webhooksclient", "../WebhookClient", o => o.LaunchProfileName = launchProfileName)
     .WithReference(webApp)
@@ -55,6 +51,11 @@ webApp
     .WithEnvironment(context => { if (webApp.GetEndpoint("https") is { Exists: true } https) context.EnvironmentVariables["services__ordering-api__https__0"] = https; })
     .WithReference(rabbitMq).WaitFor(rabbitMq)
     .WithEnvironment("IdentityUrl", identityEndpoint)
+    // Ports for the mobile clients (ClientApp, HybridApp), apart from the launchSettings profiles; tokens issued
+    // on them are checked by the same Identity, so the issuer is among the valid ones
+    .WithHttpsEndpoint(port: WebAppAddress.HttpsPort, name: "mobile-https")
+    .WithHttpEndpoint(port: WebAppAddress.HttpPort, name: "mobile-http")
+    .WithEnvironment("Identity__ValidIssuers__0", WebAppAddress.Https)
     .WithEnvironment("ASPNETCORE_HOSTINGSTARTUPASSEMBLIES", "Basket.API;Catalog.API;Identity.API;OrderProcessor;Ordering.API;PaymentProcessor;Webhooks.API")
     .WithReference(redis)
     .WithEnvironment("Identity__Url", identityEndpoint)
