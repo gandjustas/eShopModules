@@ -51,8 +51,4 @@
     <Using Include="Microsoft.Extensions.Logging" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Update="appsettings*.json" CopyToPublishDirectory="Never" />
-  </ItemGroup>
-
 </Project>
