@@ -1,0 +1,93 @@
+{
+  "kind": "baseline",
+  "schemaVersion": 1,
+  "tool": "0.23.0",
+  "commit": "e6ee62a",
+  "level": "modules",
+  "inventory": "none",
+  "modules": [
+    "Basket.API",
+    "Catalog.API",
+    "Identity.API",
+    "OrderProcessor",
+    "Ordering.API",
+    "PaymentProcessor",
+    "Webhooks.API"
+  ],
+  "libraries": [
+    {
+      "name": "EventBus",
+      "usedBy": [
+        "Basket.API",
+        "Catalog.API",
+        "OrderProcessor",
+        "Ordering.API",
+        "PaymentProcessor",
+        "WebApp",
+        "Webhooks.API"
+      ]
+    },
+    {
+      "name": "EventBusRabbitMQ",
+      "usedBy": [
+        "Basket.API",
+        "Catalog.API",
+        "OrderProcessor",
+        "Ordering.API",
+        "PaymentProcessor",
+        "WebApp",
+        "Webhooks.API"
+      ]
+    },
+    {
+      "name": "IntegrationEventLogEF",
+      "usedBy": [
+        "Catalog.API",
+        "Ordering.API",
+        "Webhooks.API"
+      ]
+    },
+    {
+      "name": "Ordering.Domain",
+      "usedBy": [
+        "Ordering.API"
+      ]
+    },
+    {
+      "name": "Ordering.Infrastructure",
+      "usedBy": [
+        "Ordering.API"
+      ]
+    },
+    {
+      "name": "WebAppComponents",
+      "usedBy": [
+        "WebApp"
+      ]
+    },
+    {
+      "name": "eShop.ServiceDefaults",
+      "usedBy": [
+        "Basket.API",
+        "Catalog.API",
+        "Identity.API",
+        "OrderProcessor",
+        "Ordering.API",
+        "PaymentProcessor",
+        "WebApp",
+        "WebhookClient",
+        "Webhooks.API"
+      ]
+    }
+  ],
+  "dependencies": [],
+  "cycles": [],
+  "measures": {
+    "modules": 7,
+    "dependencies": 0,
+    "cycles": 0,
+    "coupling": 0,
+    "cohesiveLinks": 1,
+    "propagationCost": 0.022639
+  }
+}
