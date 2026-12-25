@@ -16,6 +16,10 @@ public static class RabbitMqDependencyInjectionExtensions
 
     public static IEventBusBuilder AddRabbitMqEventBus(this IHostApplicationBuilder builder, string connectionName)
     {
+        if (builder.Services.Any(d => d.ServiceType == typeof(IEventBus)))
+        {
+            return new EventBusBuilder(builder.Services);
+        }
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.AddRabbitMQClient(connectionName);

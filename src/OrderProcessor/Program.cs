@@ -1,7 +1,7 @@
 ﻿var builder = WebApplication.CreateBuilder(args);
 
 builder.AddBasicServiceDefaults();
-builder.AddApplicationServices();
+builder.AddNpgsqlDataSource("orderingdb");
 
 var app = builder.Build();
 

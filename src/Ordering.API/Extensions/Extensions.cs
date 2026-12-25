@@ -5,9 +5,6 @@ internal static class Extensions
     public static void AddApplicationServices(this IHostApplicationBuilder builder)
     {
         var services = builder.Services;
-        
-        // Add the authentication services to DI
-        builder.AddDefaultAuthentication();
 
         // Pooling is disabled because of the following error:
         // Unhandled exception. System.InvalidOperationException:
@@ -23,20 +20,18 @@ internal static class Extensions
         services.AddMigration<OrderingContext, OrderingContextSeed>();
 
         // Add the integration services that consume the DbContext
-        services.AddTransient<IIntegrationEventLogService, IntegrationEventLogService<OrderingContext>>();
+        services.AddKeyedTransient<IIntegrationEventLogService, IntegrationEventLogService<OrderingContext>>("ordering-api");
 
         services.AddTransient<IOrderingIntegrationEventService, OrderingIntegrationEventService>();
 
         builder.AddRabbitMqEventBus("eventbus")
                .AddEventBusSubscriptions();
-
-        services.AddHttpContextAccessor();
         services.AddTransient<IIdentityService, IdentityService>();
 
         // Configure mediatR
         services.AddMediatR(cfg =>
         {
-            cfg.RegisterServicesFromAssemblyContaining(typeof(Program));
+            cfg.RegisterServicesFromAssemblyContaining(typeof(eShop.Ordering.API.Module));
 
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
             cfg.AddOpenBehavior(typeof(ValidatorBehavior<,>));

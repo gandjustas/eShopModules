@@ -2,7 +2,6 @@
 {
     public static void AddApplicationServices(this IHostApplicationBuilder builder)
     {
-        builder.AddDefaultAuthentication();
 
         builder.AddRabbitMqEventBus("eventbus")
                .AddEventBusSubscriptions();

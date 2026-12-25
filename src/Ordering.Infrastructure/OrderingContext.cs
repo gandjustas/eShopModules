@@ -9,12 +9,6 @@ namespace eShop.Ordering.Infrastructure;
 /// </remarks>
 public class OrderingContext : DbContext, IUnitOfWork
 {
-    public DbSet<Order> Orders { get; set; }
-    public DbSet<OrderItem> OrderItems { get; set; }
-    public DbSet<PaymentMethod> Payments { get; set; }
-    public DbSet<Buyer> Buyers { get; set; }
-    public DbSet<CardType> CardTypes { get; set; }
-
     private readonly IMediator _mediator;
     private IDbContextTransaction _currentTransaction;
 

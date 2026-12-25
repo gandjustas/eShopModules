@@ -1,7 +1,11 @@
-﻿var builder = WebApplication.CreateBuilder(args);
+﻿using FusionModules;
+
+var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-builder.AddApplicationServices();
+// Add the authentication services to DI
+builder.AddDefaultAuthentication();
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddProblemDetails();
 
 var withApiVersioning = builder.Services.AddApiVersioning(options =>
@@ -13,13 +17,9 @@ var withApiVersioning = builder.Services.AddApiVersioning(options =>
 builder.AddDefaultOpenApi(withApiVersioning);
 
 var app = builder.Build();
+app.UseModuleRouting();
 
 app.MapDefaultEndpoints();
-
-var orders = app.NewVersionedApi("Orders");
-
-orders.MapOrdersApiV1()
-      .RequireAuthorization();
 
 app.UseDefaultOpenApi();
 app.Run();
