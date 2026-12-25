@@ -30,9 +30,6 @@ redis.WithParentRelationship(webApp);
 
 
 
-    
-
-
 // Apps
 var webhooksClient = builder.AddDotnetProject("webhooksclient", "../WebhookClient", o => o.LaunchProfileName = launchProfileName)
     .WithReference(webApp)
@@ -43,12 +40,6 @@ var webhooksClient = builder.AddDotnetProject("webhooksclient", "../WebhookClien
 webApp
     .WithExternalHttpEndpoints()
     .WithUrls(c => c.Urls.ForEach(u => u.DisplayText = $"Online Store ({u.Endpoint?.EndpointName})"))
-    .WithEnvironment("services__basket-api__http__0", webApp.GetEndpoint("http"))
-    .WithEnvironment(context => { if (webApp.GetEndpoint("https") is { Exists: true } https) context.EnvironmentVariables["services__basket-api__https__0"] = https; })
-    .WithEnvironment("services__catalog-api__http__0", webApp.GetEndpoint("http"))
-    .WithEnvironment(context => { if (webApp.GetEndpoint("https") is { Exists: true } https) context.EnvironmentVariables["services__catalog-api__https__0"] = https; })
-    .WithEnvironment("services__ordering-api__http__0", webApp.GetEndpoint("http"))
-    .WithEnvironment(context => { if (webApp.GetEndpoint("https") is { Exists: true } https) context.EnvironmentVariables["services__ordering-api__https__0"] = https; })
     .WithReference(rabbitMq).WaitFor(rabbitMq)
     .WithEnvironment("IdentityUrl", identityEndpoint)
     // Ports for the mobile clients (ClientApp, HybridApp), apart from the launchSettings profiles; tokens issued

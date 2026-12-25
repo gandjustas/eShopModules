@@ -19,6 +19,8 @@ public sealed class CatalogApiFixture : ModularWebApplicationFactory<host::Progr
         builder
             .UseSetting("IdentityUrl", "http://localhost")
             .UseSetting("CallBackUrl", "http://localhost");
+        // The host has one module, so the storefront services that need the other modules cannot be built
+        builder.UseDefaultServiceProvider(options => options.ValidateOnBuild = false);
         base.ConfigureWebHost(builder);
     }
 
