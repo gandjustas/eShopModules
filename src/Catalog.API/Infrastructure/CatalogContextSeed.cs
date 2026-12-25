@@ -5,7 +5,6 @@ using Pgvector;
 namespace eShop.Catalog.API.Infrastructure;
 
 public partial class CatalogContextSeed(
-    IWebHostEnvironment env,
     IOptions<CatalogOptions> settings,
     ICatalogAI catalogAI,
     ILogger<CatalogContextSeed> logger) : IDbSeeder<CatalogContext>
@@ -13,8 +12,8 @@ public partial class CatalogContextSeed(
     public async Task SeedAsync(CatalogContext context)
     {
         var useCustomizationData = settings.Value.UseCustomizationData;
-        var contentRootPath = env.ContentRootPath;
-        var picturePath = env.WebRootPath;
+        // A module: its files are beside its assembly, not under the host's content root.
+        var contentRootPath = Path.GetDirectoryName(typeof(global::Catalog.API.Module).Assembly.Location)!;
 
         // Workaround from https://github.com/npgsql/efcore.pg/issues/292#issuecomment-388608426
         context.Database.OpenConnection();

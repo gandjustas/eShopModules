@@ -38,12 +38,6 @@ public static partial class Extensions
                     options.AddDocument(description.GroupName, description.GroupName, isDefault: description.GroupName == defaultDocument);
                 }
             });
-            // MODULE-JOIN(route-collision): The route / is served by identity-api, catalog-api, ordering-api, webhooks-api, and one host routes it to one endpoint.
-            // 2 handlers: IdentityServerHost.Quickstart.UI.HomeController.Index — identity-api; eShop.ServiceDefaults.Extensions.<UseDefaultOpenApi>b__1 — catalog-api, ordering-api, webhooks-api. The services that map one handler are one statement in one host, which join makes once: the collision is between the handlers. identity-api's conventional route ({controller=Home}/{action=Index}/{id?}) has a higher Order than an endpoint mapped to the path itself, which wins: in one host the request goes to catalog-api, ordering-api, webhooks-api, and identity-api loses / without an error.
-            // Give each handler's endpoint a path of its own (a prefix: MapGroup, [Route], an area or a path base; the services of one handler keep one path), or keep one handler and delete the others' mappings.
-            // At src/eShop.ServiceDefaults/OpenApi.Extensions.cs:46, now: app.MapGet("/", () => Results.Redirect($"/scalar/{defaultDocument}")).ExcludeFromDescription();
-            // Then delete this comment.
-            app.MapGet("/", () => Results.Redirect($"/scalar/{defaultDocument}")).ExcludeFromDescription();
         }
 
         return app;
